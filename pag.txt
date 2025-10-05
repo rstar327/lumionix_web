@@ -1,0 +1,3881 @@
+// "use client";
+
+// import { useEffect, useState, useRef, useCallback } from "react";
+// import React from "react";
+// import { loadStripe } from "@stripe/stripe-js";
+// import {
+//   Elements,
+//   useStripe,
+//   useElements,
+//   CardNumberElement,
+//   CardExpiryElement,
+//   CardCvcElement,
+//   AddressElement,
+//   ExpressCheckoutElement,
+//   PaymentElement,
+// } from "@stripe/react-stripe-js";
+// import Image from "next/image";
+// import { useCart } from "@/context/CartContext";
+// import PolicyModal from "@/components/PolicyModal";
+// import { createClient } from "@supabase/supabase-js";
+// import Link from "next/link";
+// import { toast } from "react-hot-toast";
+// import "./style.css";
+// import PageWrapper from "../../components/PageWrapper";
+// import countryRegionData from "country-region-data/data.json";
+
+// const PRODUCT_IMAGES = {
+//   "KOMET-TR": "/assets/products/komet/cart/Cart_Trigger_1.webp",
+//   "KOMET-RC": "/assets/products/komet/cart/Cart_Receiver_1.webp",
+//   Basic: "/assets/products/komet/cart/Cart_Bundle_Basic.webp",
+//   Essential: "/assets/products/komet/cart/Cart_Bundle_Essential.webp",
+//   Ultimate: "/assets/products/komet/cart/Cart_Bundle_Ultimate.webp",
+// };
+
+// const getProductImage = (variant_title) => {
+//   if (PRODUCT_IMAGES[variant_title]) return PRODUCT_IMAGES[variant_title];
+//   // fallback
+//   return "/assets/products/komet/cart/Cart_Bundle_Basic.webp";
+// };
+
+// const stripePromise = loadStripe(
+//   process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY
+// );
+
+// const supabase = createClient(
+//   process.env.NEXT_PUBLIC_SUPABASE_URL,
+//   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+// );
+
+// const isMac =
+//   typeof window !== "undefined" &&
+//   window.navigator.platform.toUpperCase().indexOf("MAC") >= 0;
+// const isWindows =
+//   typeof window !== "undefined" &&
+//   window.navigator.platform.toUpperCase().indexOf("WIN") >= 0;
+
+// // Add a loading skeleton component
+// const PaymentElementSkeleton = () => (
+//   <div className="animate-pulse space-y-4">
+//     <div className="h-12 bg-[#161B22] rounded"></div>
+//     <div className="h-12 bg-[#161B22] rounded"></div>
+//     <div className="h-12 bg-[#161B22] rounded"></div>
+//   </div>
+// );
+
+// // Link Payment Form Component
+// const LinkPaymentForm = ({
+//   onSuccess,
+//   onError,
+//   cart,
+//   shippingAddress,
+//   billingAddress,
+//   email,
+//   shippingCost,
+//   selectedShippingMethodRef,
+// }) => {
+//   const stripe = useStripe();
+//   const elements = useElements();
+//   const [isProcessing, setIsProcessing] = useState(false);
+
+//   const handleSubmit = async (event) => {
+//     event.preventDefault();
+
+//     if (!stripe || !elements) {
+//       onError(new Error("Payment system is not ready. Please try again."));
+//       return;
+//     }
+
+//     setIsProcessing(true);
+
+//     try {
+//       const { error: submitError } = await elements.submit();
+//       if (submitError) {
+//         onError(submitError);
+//         return;
+//       }
+
+//       const { error: confirmError, paymentIntent } =
+//         await stripe.confirmPayment({
+//           elements,
+//           confirmParams: {
+//             return_url: `${window.location.origin}/checkout/success`,
+//             payment_method_data: {
+//               billing_details: {
+//                 name: `${shippingAddress?.firstName || ""} ${
+//                   shippingAddress?.lastName || ""
+//                 }`,
+//                 email: email,
+//                 phone: shippingAddress?.phone,
+//                 address: {
+//                   line1: billingAddress?.address || shippingAddress?.address,
+//                   city: billingAddress?.city || shippingAddress?.city,
+//                   state: billingAddress?.state || shippingAddress?.state,
+//                   postal_code:
+//                     billingAddress?.postalCode || shippingAddress?.postalCode,
+//                   country: billingAddress?.country || shippingAddress?.country,
+//                 },
+//               },
+//             },
+//           },
+//         });
+
+//       if (confirmError) {
+//         onError(confirmError);
+//         return;
+//       }
+
+//       if (paymentIntent.status === "succeeded") {
+//         // Save order to database
+//         await saveOrderToDatabase(paymentIntent, {
+//           payerEmail: email,
+//           payerName: `${shippingAddress?.firstName || ""} ${
+//             shippingAddress?.lastName || ""
+//           }`,
+//           payerPhone: shippingAddress?.phone,
+//           shippingAddress: shippingAddress,
+//         });
+//         onSuccess(paymentIntent);
+//       } else {
+//         onError(new Error("Payment failed. Please try again."));
+//       }
+//     } catch (error) {
+//       console.error("Link payment error:", error);
+//       onError(error);
+//     } finally {
+//       setIsProcessing(false);
+//     }
+//   };
+
+//   const saveOrderToDatabase = async (paymentIntent, paymentEvent) => {
+//     try {
+//       const orderData = {
+//         user_id: "ebd84961-eb53-46f6-af91-04cb2edbd40c",
+//         stripe_session_id: paymentIntent.client_secret,
+//         stripe_payment_intent: paymentIntent.id,
+//         total_amount: paymentIntent.amount / 100,
+//         status: "processing",
+//         payment_status:
+//           paymentIntent.status === "succeeded" ? "completed" : "failed",
+//         customer_email: paymentEvent.payerEmail || email,
+//         customer_name:
+//           paymentEvent.payerName ||
+//           `${shippingAddress?.firstName || ""} ${
+//             shippingAddress?.lastName || ""
+//           }`,
+//         customer_phone: paymentEvent.payerPhone || shippingAddress?.phone,
+//         shipping_address: JSON.stringify(
+//           paymentEvent.shippingAddress || shippingAddress
+//         ),
+//         billing_address: JSON.stringify(billingAddress),
+//         customer_products: JSON.stringify(
+//           cart.items.map((item) => ({
+//             product_id: item.product_id,
+//             variant_id: item.variant_id,
+//             title: item.title,
+//             variant_title: item.variant_title,
+//             quantity: item.quantity,
+//             unit_price: item.unit_price,
+//             total_price: item.unit_price * item.quantity,
+//             handle: item.product_handle,
+//             metadata: item.metadata,
+//           }))
+//         ),
+//         created_at: new Date().toISOString(),
+//         updated_at: new Date().toISOString(),
+//         coupon: cart.discount_code || null,
+//       };
+
+//       const { data: order, error: orderError } = await supabase
+//         .from("orders")
+//         .insert([orderData])
+//         .select()
+//         .single();
+//       console.log("Order created:", order, "Order error:", orderError);
+
+//       if (orderError) {
+//         console.error("Error saving order to Supabase:", orderError);
+//         throw new Error("Failed to save order");
+//       }
+
+//       // Insert order items into order_items table
+//       if (order && order.id) {
+//         const orderItems = cart.items.map((item) => ({
+//           order_id: order.id,
+//           bundle_type: item.variant_title || item.title || "",
+//           quantity: item.quantity,
+//           unit_price: item.unit_price,
+//           total_price: item.unit_price * item.quantity,
+//           created_at: new Date().toISOString(),
+//         }));
+
+//         const { error: itemsError } = await supabase
+//           .from("order_items")
+//           .insert(orderItems);
+
+//         if (itemsError) {
+//           console.error("Error saving order items:", itemsError);
+//         }
+//       }
+//     } catch (error) {
+//       console.error("Error saving order:", error);
+//       throw error;
+//     }
+//   };
+
+//   return (
+//     <form onSubmit={handleSubmit} className="space-y-4">
+//       <PaymentElement
+//         options={{
+//           layout: "tabs",
+//           defaultValues: {
+//             billingDetails: {
+//               name: `${shippingAddress?.firstName || ""} ${
+//                 shippingAddress?.lastName || ""
+//               }`,
+//               email: email,
+//               phone: shippingAddress?.phone,
+//               address: {
+//                 line1: billingAddress?.address || shippingAddress?.address,
+//                 city: billingAddress?.city || shippingAddress?.city,
+//                 state: billingAddress?.state || shippingAddress?.state,
+//                 postal_code:
+//                   billingAddress?.postalCode || shippingAddress?.postalCode,
+//                 country: billingAddress?.country || shippingAddress?.country,
+//               },
+//             },
+//           },
+//         }}
+//       />
+//       <button
+//         type="submit"
+//         disabled={!stripe || isProcessing}
+//         className="w-full bg-[#3498DB] text-white py-3 px-4 rounded-lg font-semibold hover:bg-[#2E86C1] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+//       >
+//         {isProcessing ? "Processing..." : "Pay now"}
+//       </button>
+//     </form>
+//   );
+// };
+
+// // Add custom CSS for floating label effect
+// const styles = `
+//   .StripeElement--address {
+//     position: relative;
+//   }
+//   .StripeElement--address input {
+//     padding-top: 20px !important;
+//     padding-bottom: 8px !important;
+//     transition: all 0.2s ease;
+//   }
+//   .StripeElement--address input::placeholder {
+//     opacity: 0;
+//     transition: opacity 0.2s ease;
+//   }
+//   .StripeElement--address input:focus::placeholder {
+//     opacity: 1;
+//   }
+//   .StripeElement--address label {
+//     position: absolute;
+//     top: 8px;
+//     left: 12px;
+//     font-size: 12px;
+//     color: #6B7280;
+//     pointer-events: none;
+//     transition: all 0.2s ease;
+//   }
+//   .StripeElement--address input:focus + label,
+//   .StripeElement--address input:not(:placeholder-shown) + label {
+//     top: -8px;
+//     font-size: 10px;
+//     color: #3498DB;
+//   }
+// `;
+
+// // Add this after the previous injected styles for Stripe Elements
+// const stripeCustomFocusStyles = `
+//   .StripeElement--focus {
+//     border-color: #3498DB !important; /* Blue brand color to match discount button */
+//     box-shadow: none !important;
+//     outline: none !important;
+//   }
+// `;
+// if (typeof document !== "undefined") {
+//   const styleSheet = document.createElement("style");
+//   styleSheet.textContent = stripeCustomFocusStyles;
+//   document.head.appendChild(styleSheet);
+// }
+
+// const COUNTRY_OPTIONS = [
+//   { code: "AF", name: "Afghanistan" },
+//   { code: "AL", name: "Albania" },
+//   { code: "DZ", name: "Algeria" },
+//   { code: "AD", name: "Andorra" },
+//   { code: "AO", name: "Angola" },
+//   { code: "AG", name: "Antigua and Barbuda" },
+//   { code: "AR", name: "Argentina" },
+//   { code: "AM", name: "Armenia" },
+//   { code: "AU", name: "Australia" },
+//   { code: "AT", name: "Austria" },
+//   { code: "AZ", name: "Azerbaijan" },
+//   { code: "BS", name: "Bahamas" },
+//   { code: "BH", name: "Bahrain" },
+//   { code: "BD", name: "Bangladesh" },
+//   { code: "BB", name: "Barbados" },
+//   { code: "BY", name: "Belarus" },
+//   { code: "BE", name: "Belgium" },
+//   { code: "BZ", name: "Belize" },
+//   { code: "BJ", name: "Benin" },
+//   { code: "BT", name: "Bhutan" },
+//   { code: "BO", name: "Bolivia" },
+//   { code: "BA", name: "Bosnia and Herzegovina" },
+//   { code: "BW", name: "Botswana" },
+//   { code: "BR", name: "Brazil" },
+//   { code: "BN", name: "Brunei" },
+//   { code: "BG", name: "Bulgaria" },
+//   { code: "BF", name: "Burkina Faso" },
+//   { code: "BI", name: "Burundi" },
+//   { code: "KH", name: "Cambodia" },
+//   { code: "CM", name: "Cameroon" },
+//   { code: "CA", name: "Canada" },
+//   { code: "CV", name: "Cape Verde" },
+//   { code: "CF", name: "Central African Republic" },
+//   { code: "TD", name: "Chad" },
+//   { code: "CL", name: "Chile" },
+//   { code: "CN", name: "China" },
+//   { code: "CO", name: "Colombia" },
+//   { code: "KM", name: "Comoros" },
+//   { code: "CG", name: "Congo - Brazzaville" },
+//   { code: "CD", name: "Congo - Kinshasa" },
+//   { code: "CR", name: "Costa Rica" },
+//   { code: "CI", name: "Côte d'Ivoire" },
+//   { code: "HR", name: "Croatia" },
+//   { code: "CU", name: "Cuba" },
+//   { code: "CY", name: "Cyprus" },
+//   { code: "CZ", name: "Czechia" },
+//   { code: "DK", name: "Denmark" },
+//   { code: "DJ", name: "Djibouti" },
+//   { code: "DM", name: "Dominica" },
+//   { code: "DO", name: "Dominican Republic" },
+//   { code: "EC", name: "Ecuador" },
+//   { code: "EG", name: "Egypt" },
+//   { code: "SV", name: "El Salvador" },
+//   { code: "GQ", name: "Equatorial Guinea" },
+//   { code: "ER", name: "Eritrea" },
+//   { code: "EE", name: "Estonia" },
+//   { code: "SZ", name: "Eswatini" },
+//   { code: "ET", name: "Ethiopia" },
+//   { code: "FJ", name: "Fiji" },
+//   { code: "FI", name: "Finland" },
+//   { code: "FR", name: "France" },
+//   { code: "GA", name: "Gabon" },
+//   { code: "GM", name: "Gambia" },
+//   { code: "GE", name: "Georgia" },
+//   { code: "DE", name: "Germany" },
+//   { code: "GH", name: "Ghana" },
+//   { code: "GR", name: "Greece" },
+//   { code: "GD", name: "Grenada" },
+//   { code: "GT", name: "Guatemala" },
+//   { code: "GN", name: "Guinea" },
+//   { code: "GW", name: "Guinea-Bissau" },
+//   { code: "GY", name: "Guyana" },
+//   { code: "HT", name: "Haiti" },
+//   { code: "HN", name: "Honduras" },
+//   { code: "HU", name: "Hungary" },
+//   { code: "IS", name: "Iceland" },
+//   { code: "IN", name: "India" },
+//   { code: "ID", name: "Indonesia" },
+//   { code: "IR", name: "Iran" },
+//   { code: "IQ", name: "Iraq" },
+//   { code: "IE", name: "Ireland" },
+//   { code: "IL", name: "Israel" },
+//   { code: "IT", name: "Italy" },
+//   { code: "JM", name: "Jamaica" },
+//   { code: "JP", name: "Japan" },
+//   { code: "JO", name: "Jordan" },
+//   { code: "KZ", name: "Kazakhstan" },
+//   { code: "KE", name: "Kenya" },
+//   { code: "KI", name: "Kiribati" },
+//   { code: "KW", name: "Kuwait" },
+//   { code: "KG", name: "Kyrgyzstan" },
+//   { code: "LA", name: "Laos" },
+//   { code: "LV", name: "Latvia" },
+//   { code: "LB", name: "Lebanon" },
+//   { code: "LS", name: "Lesotho" },
+//   { code: "LR", name: "Liberia" },
+//   { code: "LY", name: "Libya" },
+//   { code: "LI", name: "Liechtenstein" },
+//   { code: "LT", name: "Lithuania" },
+//   { code: "LU", name: "Luxembourg" },
+//   { code: "MG", name: "Madagascar" },
+//   { code: "MW", name: "Malawi" },
+//   { code: "MY", name: "Malaysia" },
+//   { code: "MV", name: "Maldives" },
+//   { code: "ML", name: "Mali" },
+//   { code: "MT", name: "Malta" },
+//   { code: "MH", name: "Marshall Islands" },
+//   { code: "MR", name: "Mauritania" },
+//   { code: "MU", name: "Mauritius" },
+//   { code: "MX", name: "Mexico" },
+//   { code: "FM", name: "Micronesia" },
+//   { code: "MD", name: "Moldova" },
+//   { code: "MC", name: "Monaco" },
+//   { code: "MN", name: "Mongolia" },
+//   { code: "ME", name: "Montenegro" },
+//   { code: "MA", name: "Morocco" },
+//   { code: "MZ", name: "Mozambique" },
+//   { code: "MM", name: "Myanmar (Burma)" },
+//   { code: "NA", name: "Namibia" },
+//   { code: "NR", name: "Nauru" },
+//   { code: "NP", name: "Nepal" },
+//   { code: "NL", name: "Netherlands" },
+//   { code: "NZ", name: "New Zealand" },
+//   { code: "NI", name: "Nicaragua" },
+//   { code: "NE", name: "Niger" },
+//   { code: "NG", name: "Nigeria" },
+//   { code: "NO", name: "Norway" },
+//   { code: "OM", name: "Oman" },
+//   { code: "PK", name: "Pakistan" },
+//   { code: "PW", name: "Palau" },
+//   { code: "PS", name: "Palestine" },
+//   { code: "PA", name: "Panama" },
+//   { code: "PG", name: "Papua New Guinea" },
+//   { code: "PY", name: "Paraguay" },
+//   { code: "PE", name: "Peru" },
+//   { code: "PH", name: "Philippines" },
+//   { code: "PL", name: "Poland" },
+//   { code: "PT", name: "Portugal" },
+//   { code: "QA", name: "Qatar" },
+//   { code: "RO", name: "Romania" },
+//   { code: "RU", name: "Russia" },
+//   { code: "RW", name: "Rwanda" },
+//   { code: "KN", name: "Saint Kitts and Nevis" },
+//   { code: "LC", name: "Saint Lucia" },
+//   { code: "VC", name: "Saint Vincent and the Grenadines" },
+//   { code: "WS", name: "Samoa" },
+//   { code: "SM", name: "San Marino" },
+//   { code: "ST", name: "Sao Tome and Principe" },
+//   { code: "SA", name: "Saudi Arabia" },
+//   { code: "SN", name: "Senegal" },
+//   { code: "RS", name: "Serbia" },
+//   { code: "SC", name: "Seychelles" },
+//   { code: "SL", name: "Sierra Leone" },
+//   { code: "SG", name: "Singapore" },
+//   { code: "SK", name: "Slovakia" },
+//   { code: "SI", name: "Slovenia" },
+//   { code: "SB", name: "Solomon Islands" },
+//   { code: "SO", name: "Somalia" },
+//   { code: "ZA", name: "South Africa" },
+//   { code: "KR", name: "South Korea" },
+//   { code: "SS", name: "South Sudan" },
+//   { code: "ES", name: "Spain" },
+//   { code: "LK", name: "Sri Lanka" },
+//   { code: "SD", name: "Sudan" },
+//   { code: "SR", name: "Suriname" },
+//   { code: "SE", name: "Sweden" },
+//   { code: "CH", name: "Switzerland" },
+//   { code: "SY", name: "Syria" },
+//   { code: "TW", name: "Taiwan" },
+//   { code: "TJ", name: "Tajikistan" },
+//   { code: "TZ", name: "Tanzania" },
+//   { code: "TH", name: "Thailand" },
+//   { code: "TL", name: "Timor-Leste" },
+//   { code: "TG", name: "Togo" },
+//   { code: "TO", name: "Tonga" },
+//   { code: "TT", name: "Trinidad and Tobago" },
+//   { code: "TN", name: "Tunisia" },
+//   { code: "TR", name: "Turkey" },
+//   { code: "TM", name: "Turkmenistan" },
+//   { code: "TV", name: "Tuvalu" },
+//   { code: "UG", name: "Uganda" },
+//   { code: "UA", name: "Ukraine" },
+//   { code: "AE", name: "United Arab Emirates" },
+//   { code: "GB", name: "United Kingdom" },
+//   { code: "US", name: "United States" },
+//   { code: "UY", name: "Uruguay" },
+//   { code: "UZ", name: "Uzbekistan" },
+//   { code: "VU", name: "Vanuatu" },
+//   { code: "VA", name: "Vatican City" },
+//   { code: "VE", name: "Venezuela" },
+//   { code: "VN", name: "Vietnam" },
+//   { code: "YE", name: "Yemen" },
+//   { code: "ZM", name: "Zambia" },
+//   { code: "ZW", name: "Zimbabwe" },
+// ];
+
+// const STRIPE_ALLOWED_COUNTRIES = [
+//   "AE",
+//   "AT",
+//   "AU",
+//   "BE",
+//   "BG",
+//   "BR",
+//   "CA",
+//   "CH",
+//   "CI",
+//   "CR",
+//   "CY",
+//   "CZ",
+//   "DE",
+//   "DK",
+//   "DO",
+//   "EE",
+//   "ES",
+//   "FI",
+//   "FR",
+//   "GB",
+//   "GI",
+//   "GR",
+//   "GT",
+//   "HK",
+//   "HR",
+//   "HU",
+//   "ID",
+//   "IE",
+//   "IN",
+//   "IT",
+//   "JP",
+//   "LI",
+//   "LT",
+//   "LU",
+//   "LV",
+//   "MT",
+//   "MX",
+//   "MY",
+//   "NL",
+//   "NO",
+//   "NZ",
+//   "PE",
+//   "PH",
+//   "PL",
+//   "PT",
+//   "RO",
+//   "SE",
+//   "SG",
+//   "SI",
+//   "SK",
+//   "SN",
+//   "TH",
+//   "TT",
+//   "US",
+//   "UY",
+// ];
+
+// // Add this mapping at the top of the file after COUNTRY_OPTIONS
+// const COUNTRY_CAPITAL_MAP = {
+//   AF: "Kabul",
+//   AL: "Tirana",
+//   DZ: "Algiers",
+//   AD: "Andorra la Vella",
+//   AO: "Luanda",
+//   AG: "Saint John's",
+//   AR: "Buenos Aires",
+//   AM: "Yerevan",
+//   AU: "Canberra",
+//   AT: "Vienna",
+//   AZ: "Baku",
+//   BS: "Nassau",
+//   BH: "Manama",
+//   BD: "Dhaka",
+//   BB: "Bridgetown",
+//   BY: "Minsk",
+//   BE: "Brussels",
+//   BZ: "Belmopan",
+//   BJ: "Porto-Novo",
+//   BT: "Thimphu",
+//   BO: "Sucre",
+//   BA: "Sarajevo",
+//   BW: "Gaborone",
+//   BR: "Brasília",
+//   BN: "Bandar Seri Begawan",
+//   BG: "Sofia",
+//   BF: "Ouagadougou",
+//   BI: "Gitega",
+//   KH: "Phnom Penh",
+//   CM: "Yaoundé",
+//   CA: "Ottawa",
+//   CV: "Praia",
+//   CF: "Bangui",
+//   TD: "N'Djamena",
+//   CL: "Santiago",
+//   CN: "Beijing",
+//   CO: "Bogotá",
+//   KM: "Moroni",
+//   CG: "Brazzaville",
+//   CD: "Kinshasa",
+//   CR: "San José",
+//   CI: "Yamoussoukro",
+//   HR: "Zagreb",
+//   CU: "Havana",
+//   CY: "Nicosia",
+//   CZ: "Prague",
+//   DK: "Copenhagen",
+//   DJ: "Djibouti",
+//   DM: "Roseau",
+//   DO: "Santo Domingo",
+//   EC: "Quito",
+//   EG: "Cairo",
+//   SV: "San Salvador",
+//   GQ: "Malabo",
+//   ER: "Asmara",
+//   EE: "Tallinn",
+//   SZ: "Mbabane",
+//   ET: "Addis Ababa",
+//   FJ: "Suva",
+//   FI: "Helsinki",
+//   FR: "Paris",
+//   GA: "Libreville",
+//   GM: "Banjul",
+//   GE: "Tbilisi",
+//   DE: "Berlin",
+//   GH: "Accra",
+//   GR: "Athens",
+//   GD: "St. George's",
+//   GT: "Guatemala City",
+//   GN: "Conakry",
+//   GW: "Bissau",
+//   GY: "Georgetown",
+//   HT: "Port-au-Prince",
+//   HN: "Tegucigalpa",
+//   HU: "Budapest",
+//   IS: "Reykjavik",
+//   IN: "New Delhi",
+//   ID: "Jakarta",
+//   IR: "Tehran",
+//   IQ: "Baghdad",
+//   IE: "Dublin",
+//   IL: "Jerusalem",
+//   IT: "Rome",
+//   JM: "Kingston",
+//   JP: "Tokyo",
+//   JO: "Amman",
+//   KZ: "Nur-Sultan",
+//   KE: "Nairobi",
+//   KI: "Tarawa",
+//   KW: "Kuwait City",
+//   KG: "Bishkek",
+//   LA: "Vientiane",
+//   LV: "Riga",
+//   LB: "Beirut",
+//   LS: "Maseru",
+//   LR: "Monrovia",
+//   LY: "Tripoli",
+//   LI: "Vaduz",
+//   LT: "Vilnius",
+//   LU: "Luxembourg",
+//   MG: "Antananarivo",
+//   MW: "Lilongwe",
+//   MY: "Kuala Lumpur",
+//   MV: "Malé",
+//   ML: "Bamako",
+//   MT: "Valletta",
+//   MH: "Majuro",
+//   MR: "Nouakchott",
+//   MU: "Port Louis",
+//   MX: "Mexico City",
+//   FM: "Palikir",
+//   MD: "Chisinau",
+//   MC: "Monaco",
+//   MN: "Ulaanbaatar",
+//   ME: "Podgorica",
+//   MA: "Rabat",
+//   MZ: "Maputo",
+//   MM: "Naypyidaw",
+//   NA: "Windhoek",
+//   NR: "Yaren District",
+//   NP: "Kathmandu",
+//   NL: "Amsterdam",
+//   NZ: "Wellington",
+//   NI: "Managua",
+//   NE: "Niamey",
+//   NG: "Abuja",
+//   KP: "Pyongyang",
+//   MK: "Skopje",
+//   NO: "Oslo",
+//   OM: "Muscat",
+//   PK: "Islamabad",
+//   PW: "Ngerulmud",
+//   PA: "Panama City",
+//   PG: "Port Moresby",
+//   PY: "Asunción",
+//   PE: "Lima",
+//   PH: "Manila",
+//   PL: "Warsaw",
+//   PT: "Lisbon",
+//   QA: "Doha",
+//   RO: "Bucharest",
+//   RU: "Moscow",
+//   RW: "Kigali",
+//   KN: "Basseterre",
+//   LC: "Castries",
+//   VC: "Kingstown",
+//   WS: "Apia",
+//   SM: "San Marino",
+//   ST: "São Tomé",
+//   SA: "Riyadh",
+//   SN: "Dakar",
+//   RS: "Belgrade",
+//   SC: "Victoria",
+//   SL: "Freetown",
+//   SG: "Singapore",
+//   SK: "Bratislava",
+//   SI: "Ljubljana",
+//   SB: "Honiara",
+//   SO: "Mogadishu",
+//   ZA: "Pretoria",
+//   KR: "Seoul",
+//   SS: "Juba",
+//   ES: "Madrid",
+//   LK: "Sri Jayawardenepura Kotte",
+//   SD: "Khartoum",
+//   SR: "Paramaribo",
+//   SE: "Stockholm",
+//   CH: "Bern",
+//   SY: "Damascus",
+//   TW: "Taipei",
+//   TJ: "Dushanbe",
+//   TZ: "Dodoma",
+//   TH: "Bangkok",
+//   TL: "Dili",
+//   TG: "Lomé",
+//   TO: "Nukuʻalofa",
+//   TT: "Port of Spain",
+//   TN: "Tunis",
+//   TR: "Ankara",
+//   TM: "Ashgabat",
+//   TV: "Funafuti",
+//   UG: "Kampala",
+//   UA: "Kyiv",
+//   AE: "Abu Dhabi",
+//   GB: "London",
+//   US: "Washington, D.C.",
+//   UY: "Montevideo",
+//   UZ: "Tashkent",
+//   VU: "Port Vila",
+//   VA: "Vatican City",
+//   VE: "Caracas",
+//   VN: "Hanoi",
+//   YE: "Sana'a",
+//   ZM: "Lusaka",
+//   ZW: "Harare",
+// };
+
+// // Helper to get regions for a country code from country-region-data
+// function getRegionsForCountryCode(code) {
+//   const country = countryRegionData.find((c) => c.countryShortCode === code);
+//   if (!country || !country.regions || country.regions.length === 0) return [];
+//   return country.regions.map((r) => r.name);
+// }
+
+// // Helper to get the best-matching region for a capital
+// function getCapitalRegion(regions, capital) {
+//   if (!capital || !regions || regions.length === 0) return "";
+//   // Try exact match (case-insensitive)
+//   const exact = regions.find((r) => r.toLowerCase() === capital.toLowerCase());
+//   if (exact) return exact;
+//   // Try partial match (capital in region or region in capital)
+//   const partial = regions.find(
+//     (r) =>
+//       r.toLowerCase().includes(capital.toLowerCase()) ||
+//       capital.toLowerCase().includes(r.toLowerCase())
+//   );
+//   if (partial) return partial;
+//   // Fallback to first region
+//   return regions[0];
+// }
+
+// // Platform detection (robust, client-side)
+// const getPlatform = () => {
+//   if (typeof window === "undefined") return "other";
+  
+//   const userAgent = window.navigator.userAgent;
+//   const platform = window.navigator.platform.toUpperCase();
+  
+//   // Check for Mac devices (macOS, iPhone, iPad)
+//   if (platform.includes("MAC") || /iPhone|iPad|iPod/i.test(userAgent)) {
+//     return "mac";
+//   }
+  
+//   // Check for Windows devices
+//   if (platform.includes("WIN") || /Windows/i.test(userAgent)) {
+//     return "windows";
+//   }
+  
+//   // Default to other (Linux, etc.)
+//   return "other";
+// };
+
+// const CheckoutForm = ({
+//   selectedShippingMethodRef,
+//   standardShippingCostRef,
+//   onShippingCostChange,
+//   clearCart,
+//   cart,
+//   shippingCost,
+// }) => {
+//   const stripe = useStripe();
+//   const elements = useElements();
+//   const [errorMessage, setErrorMessage] = useState(null);
+//   const [isLoading, setIsLoading] = useState(false);
+//   const [selectedPaymentMethod, setSelectedPaymentMethod] =
+//     useState("credit-card");
+//   const [email, setEmail] = useState("");
+//   const { getCartTotal, isLoading: isCartLoading } = useCart();
+//   const [totalAmount, setTotalAmount] = useState(0);
+//   const [shippingCostLocal, setShippingCostLocal] = useState(10);
+//   const [standardCost, setStandardCost] = useState(10);
+//   const [showCardTooltip, setShowCardTooltip] = useState(false);
+//   const [cardName, setCardName] = useState("");
+//   const [shippingAddress, setShippingAddress] = useState(null);
+//   const [billingAddress, setBillingAddress] = useState(null);
+//   // Separate payment requests for each method
+//   const [applePayRequest, setApplePayRequest] = useState(null);
+//   const [googlePayRequest, setGooglePayRequest] = useState(null);
+//   const [linkPayRequest, setLinkPayRequest] = useState(null);
+//   const [canShowApplePay, setCanShowApplePay] = useState(false);
+//   const [canShowGooglePay, setCanShowGooglePay] = useState(false);
+//   const [canShowLinkPay, setCanShowLinkPay] = useState(false);
+//   const [showPaymentElement, setShowPaymentElement] = useState(false);
+//   const [clientSecret, setClientSecret] = useState(null);
+//   // In CheckoutForm, add state for billing address and checkbox
+//   const [useBillingAsShipping, setUseBillingAsShipping] = useState(true);
+//   const [showCustomLinkFallback, setShowCustomLinkFallback] = useState(false);
+//   const expressCheckoutRef = useRef(null);
+//   const [showCustomLinkFallbackMac, setShowCustomLinkFallbackMac] =
+//     useState(false);
+//   const [showCustomLinkFallbackWin, setShowCustomLinkFallbackWin] =
+//     useState(false);
+//   const expressCheckoutMacRef = useRef(null);
+//   const expressCheckoutWinRef = useRef(null);
+//   const [platform, setPlatform] = useState("other");
+
+//   useEffect(() => {
+//     setPlatform(getPlatform());
+//   }, []);
+
+//   // Define shipping zones and their costs
+//   const shippingZones = {
+//     standard: {
+//       US: 10,
+//       CA: 15,
+//       AU: 22,
+//       NZ: 22,
+//       default: 25,
+//     },
+//   };
+
+//   // Update shipping costs when country changes
+//   useEffect(() => {
+//     const getShippingCost = () => {
+//       const country = shippingAddress?.country || "US";
+//       console.log(`[getShippingCost] Country: ${country}`);
+
+//       const standardCost =
+//         shippingZones.standard[country] || shippingZones.standard.default;
+
+//       console.log(`[getShippingCost] Standard: ${standardCost}`);
+
+//       standardShippingCostRef.current = standardCost;
+//       setStandardCost(standardCost);
+
+//       setShippingCostLocal(standardCost);
+//       onShippingCostChange(standardCost, "standard");
+
+//       console.log(`[getShippingCost] Selected Cost: ${standardCost}`);
+//       return standardCost;
+//     };
+
+//     if (shippingAddress) {
+//       getShippingCost();
+//     }
+//   }, [shippingAddress?.country, onShippingCostChange]);
+
+//   // Update total amount when cart or shipping cost changes
+//   useEffect(() => {
+//     if (!isCartLoading && cart) {
+//       const newTotal = cart.total + shippingCostLocal;
+//       setTotalAmount(newTotal);
+//       console.log(
+//         `[TotalAmount] Updated: ${newTotal}, Cart: ${cart.total}, Shipping: ${shippingCostLocal}`
+//       );
+//     }
+//   }, [cart, isCartLoading, shippingCostLocal]);
+
+//   // Setup separate PaymentRequest objects for each payment method
+//   useEffect(() => {
+//     console.log("🔄 PaymentRequest setup triggered:", {
+//       stripe: !!stripe,
+//       cart: !!cart,
+//       cartTotal: cart?.total,
+//       shippingCost,
+//       shippingAddress: shippingAddress?.country
+//     });
+
+//     if (stripe && cart) {
+//       try {
+//         // Ensure country is valid for Stripe
+//         let country = shippingAddress?.country || "US";
+//         if (!STRIPE_ALLOWED_COUNTRIES.includes(country)) {
+//           console.log("⚠️ Invalid country, defaulting to US:", country);
+//           country = "US";
+//         }
+          
+//         // Calculate total amount including shipping
+//         const discountedCartTotal = (cart.total || 0) - (cart.discount_total || 0);
+//         const totalAmount = Math.max(0, discountedCartTotal + (shippingCost || 0));
+        
+//         console.log("💰 PaymentRequest amount calculation:", {
+//           cartTotal: cart.total || 0,
+//           discountTotal: cart.discount_total || 0,
+//           discountedCartTotal,
+//           shippingCost,
+//           totalAmount,
+//           amountInCents: Math.round(totalAmount * 100)
+//         });
+
+//         // Ensure minimum amount for PaymentRequest
+//         const minAmount = Math.max(100, Math.round(totalAmount * 100));
+        
+//         // Create separate PaymentRequest objects for each method
+//         // Use different configurations to ensure each button opens the correct popup
+//         const applePayPR = stripe.paymentRequest({
+//           country,
+//           currency: "usd",
+//           total: {
+//             label: "Total",
+//             amount: minAmount,
+//           },
+//           requestPayerName: true,
+//           requestPayerEmail: true,
+//           requestPayerPhone: true,
+//           requestShipping: true,
+//           shippingOptions: [
+//             {
+//               id: "standard",
+//               label: "Standard Shipping",
+//               detail: "5-7 business days",
+//               amount: Math.round((shippingCost || 0) * 100),
+//             },
+//           ],
+//           paymentMethodTypes: ['apple_pay'],
+//           // Apple Pay specific configuration
+//           applePay: {
+//             merchantCapabilities: ['supports3DS', 'supportsCredit', 'supportsDebit'],
+//             supportedNetworks: ['visa', 'masterCard', 'amex'],
+//             merchantIdentifier: 'merchant.com.lumionix', // You'll need to replace this with your actual merchant ID
+//             displayName: 'LUMIONIX',
+//           },
+//         });
+
+//         const googlePayPR = stripe.paymentRequest({
+//           country,
+//           currency: "usd",
+//           total: {
+//             label: "Total",
+//             amount: minAmount,
+//           },
+//           requestPayerName: true,
+//           requestPayerEmail: true,
+//           requestPayerPhone: true,
+//           requestShipping: true,
+//           shippingOptions: [
+//             {
+//               id: "standard",
+//               label: "Standard Shipping",
+//               detail: "5-7 business days",
+//               amount: Math.round((shippingCost || 0) * 100),
+//             },
+//           ],
+//           paymentMethodTypes: ['google_pay'],
+//           // Google Pay specific configuration
+//           googlePay: {
+//             merchantInfo: {
+//               merchantName: 'LUMIONIX',
+//             },
+//             allowedPaymentMethods: [{
+//               type: 'CARD',
+//               parameters: {
+//                 allowedAuthMethods: ['PAN_ONLY', 'CRYPTOGRAM_3DS'],
+//                 allowedCardNetworks: ['VISA', 'MASTERCARD', 'AMEX'],
+//               },
+//             }],
+//             transactionInfo: {
+//               totalPriceStatus: 'FINAL',
+//               totalPrice: (minAmount / 100).toString(),
+//               currencyCode: 'USD',
+//               countryCode: country,
+//             },
+//           },
+//         });
+
+//         const linkPayPR = stripe.paymentRequest({
+//           country,
+//           currency: "usd",
+//           total: {
+//             label: "Total",
+//             amount: minAmount,
+//           },
+//           requestPayerName: true,
+//           requestPayerEmail: true,
+//           requestPayerPhone: true,
+//           requestShipping: true,
+//           shippingOptions: [
+//             {
+//               id: "standard",
+//               label: "Standard Shipping",
+//               detail: "5-7 business days",
+//               amount: Math.round((shippingCost || 0) * 100),
+//             },
+//           ],
+//           paymentMethodTypes: ['link'],
+//         });
+
+//         console.log("🎯 PaymentRequest objects created for all methods");
+
+//         // Check availability for each method - STRICT CHECKING ONLY
+//         const checkPaymentMethod = async (pr, methodName, setter, canSetter) => {
+//           try {
+//             const result = await pr.canMakePayment();
+//             console.log(`🔍 ${methodName} canMakePayment result:`, result);
+            
+//             let isAvailable = false;
+            
+//             // Only enable if the specific payment method is actually available
+//             if (methodName === 'Apple Pay' && result?.applePay) {
+//               isAvailable = true;
+//             } else if (methodName === 'Google Pay' && result?.googlePay) {
+//               isAvailable = true;
+//             } else if (methodName === 'Link Pay' && result?.link) {
+//               isAvailable = true;
+//             }
+            
+//             if (isAvailable) {
+//               console.log(`✅ ${methodName} available - enabling button`);
+//               setter(pr);
+//               canSetter(true);
+//             } else {
+//               console.log(`❌ ${methodName} not available - keeping button clickable for error display`);
+//               setter(null);
+//               canSetter(false);
+//             }
+//           } catch (error) {
+//             console.error(`❌ ${methodName} canMakePayment failed:`, error);
+//             setter(null);
+//             canSetter(false);
+//           }
+//         };
+
+//         // Check all payment methods
+//         checkPaymentMethod(applePayPR, 'Apple Pay', setApplePayRequest, setCanShowApplePay);
+//         checkPaymentMethod(googlePayPR, 'Google Pay', setGooglePayRequest, setCanShowGooglePay);
+//         checkPaymentMethod(linkPayPR, 'Link Pay', setLinkPayRequest, setCanShowLinkPay);
+
+//         // Additional debugging for Google Pay
+//         console.log('🔍 Google Pay Environment Check:', {
+//           isHttps: window.location.protocol === 'https:',
+//           isChrome: /Chrome/.test(navigator.userAgent) && !/Edge/.test(navigator.userAgent),
+//           isNgrok: window.location.hostname.includes('ngrok'),
+//           isLocalhost: window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1',
+//           userAgent: navigator.userAgent,
+//           hostname: window.location.hostname,
+//           protocol: window.location.protocol,
+//           country,
+//           amount: minAmount
+//         });
+
+//         // Additional debugging for Apple Pay
+//         console.log('🔍 Apple Pay Environment Check:', {
+//           isHttps: window.location.protocol === 'https:',
+//           isSafari: /Safari/.test(navigator.userAgent) && !/Chrome/.test(navigator.userAgent),
+//           isMac: /Mac/.test(navigator.userAgent),
+//           isIOS: /iPhone|iPad|iPod/.test(navigator.userAgent),
+//           userAgent: navigator.userAgent,
+//           hostname: window.location.hostname,
+//           protocol: window.location.protocol,
+//           country,
+//           amount: minAmount
+//         });
+
+//         console.log("🎯 PaymentRequest objects created for all methods");
+
+//       } catch (error) {
+//         console.error('❌ PaymentRequest initialization failed:', error);
+//         setApplePayRequest(null);
+//         setGooglePayRequest(null);
+//         setLinkPayRequest(null);
+//         setCanShowApplePay(false);
+//         setCanShowGooglePay(false);
+//         setCanShowLinkPay(false);
+//       }
+//     } else {
+//       console.log("⏸️ PaymentRequest setup skipped:", {
+//         stripe: !!stripe,
+//         cart: !!cart,
+//         cartTotal: cart?.total
+//       });
+//       setApplePayRequest(null);
+//       setGooglePayRequest(null);
+//       setLinkPayRequest(null);
+//       setCanShowApplePay(false);
+//       setCanShowGooglePay(false);
+//       setCanShowLinkPay(false);
+//     }
+//   }, [stripe, cart, shippingCost, shippingAddress?.country]);
+
+//   // Handle Apple Pay PaymentRequest events
+//   useEffect(() => {
+//     if (!applePayRequest) return;
+
+//     applePayRequest.on("paymentmethod", async (ev) => {
+//       try {
+//         // Create payment intent on your server
+//         const discountedCartTotal = cart.total - (cart.discount_total || 0);
+//         const amount = Math.max(0, (discountedCartTotal + shippingCost) * 100);
+
+//         const response = await fetch("/api/create-payment-intent", {
+//           method: "POST",
+//           headers: { "Content-Type": "application/json" },
+//           body: JSON.stringify({
+//             amount,
+//             currency: "usd",
+//             cart: {
+//               ...cart,
+//               shipping_address: shippingAddress,
+//               billing_address: billingAddress,
+//               customer_email: email,
+//             },
+//             shipping_method: selectedShippingMethodRef.current,
+//             shipping_cost: shippingCost,
+//           }),
+//         });
+
+//         if (!response.ok) {
+//           throw new Error("Failed to create payment intent");
+//         }
+
+//         const data = await response.json();
+//         const clientSecret = data.clientSecret;
+
+//         const { error: confirmError, paymentIntent } =
+//           await stripe.confirmCardPayment(
+//             clientSecret,
+//             {
+//               payment_method: ev.paymentMethod.id,
+//               shipping: ev.shippingAddress
+//                 ? {
+//                     name: `${ev.shippingAddress.recipient}`,
+//                     phone: ev.payerPhone,
+//                     address: {
+//                       line1: ev.shippingAddress.addressLine[0],
+//                       city: ev.shippingAddress.city,
+//                       state: ev.shippingAddress.region,
+//                       postal_code: ev.shippingAddress.postalCode,
+//                       country: ev.shippingAddress.country,
+//                     },
+//                   }
+//                 : undefined,
+//             },
+//             { handleActions: false }
+//           );
+
+//         if (confirmError) {
+//           ev.complete("fail");
+//           toast.error(confirmError.message);
+//           return;
+//         }
+
+//         ev.complete("success");
+
+//         if (paymentIntent.status === "requires_action") {
+//           const { error: actionError } = await stripe.confirmCardPayment(
+//             clientSecret
+//           );
+//           if (actionError) {
+//             toast.error(actionError.message);
+//             return;
+//           }
+//         }
+
+//         if (paymentIntent.status === "succeeded") {
+//           try {
+//             // Save order to database
+//             await saveOrderToDatabase(paymentIntent, ev);
+//             window.location.href = `/checkout/success?stripe_payment_intent=${paymentIntent.id}`;
+//             setTimeout(() => {
+//               try {
+//                 clearCart();
+//               } catch (error) {
+//                 console.error("Error clearing cart:", error);
+//               }
+//             }, 0);
+//           } catch (orderError) {
+//             console.error("Error saving order:", orderError);
+//             toast.error("Payment succeeded but order creation failed. Please contact support.");
+//             return;
+//           }
+//         } else {
+//           window.location.href = `/checkout/failure?stripe_payment_intent=${paymentIntent.id}`;
+//         }
+//       } catch (error) {
+//         console.error("Apple Pay error:", error);
+//         ev.complete("fail");
+//         toast.error("Payment failed. Please try again.");
+//       }
+//     });
+
+//     // Handle cancel event
+//     applePayRequest.on("cancel", () => {
+//       console.log("🔄 Apple Pay cancelled - re-enabling buttons");
+//       setTimeout(() => {
+//         setCanShowApplePay(true);
+//         setIsLoading(false);
+//         setErrorMessage(null);
+//       }, 100);
+//     });
+
+//     return () => {
+//       applePayRequest.off("paymentmethod");
+//       applePayRequest.off("cancel");
+//     };
+//   }, [
+//     applePayRequest,
+//     stripe,
+//     cart,
+//     shippingCost,
+//     clearCart,
+//     selectedShippingMethodRef,
+//   ]);
+
+//   // Handle Google Pay PaymentRequest events
+//   useEffect(() => {
+//     if (!googlePayRequest) return;
+
+//     googlePayRequest.on("paymentmethod", async (ev) => {
+//       try {
+//         // Create payment intent on your server
+//         const discountedCartTotal = cart.total - (cart.discount_total || 0);
+//         const amount = Math.max(0, (discountedCartTotal + shippingCost) * 100);
+
+//         const response = await fetch("/api/create-payment-intent", {
+//           method: "POST",
+//           headers: { "Content-Type": "application/json" },
+//           body: JSON.stringify({
+//             amount,
+//             currency: "usd",
+//             cart: {
+//               ...cart,
+//               shipping_address: shippingAddress,
+//               billing_address: billingAddress,
+//               customer_email: email,
+//             },
+//             shipping_method: selectedShippingMethodRef.current,
+//             shipping_cost: shippingCost,
+//           }),
+//         });
+
+//         if (!response.ok) {
+//           throw new Error("Failed to create payment intent");
+//         }
+
+//         const data = await response.json();
+//         const clientSecret = data.clientSecret;
+
+//         const { error: confirmError, paymentIntent } =
+//           await stripe.confirmCardPayment(
+//             clientSecret,
+//             {
+//               payment_method: ev.paymentMethod.id,
+//               shipping: ev.shippingAddress
+//                 ? {
+//                     name: `${ev.shippingAddress.recipient}`,
+//                     phone: ev.payerPhone,
+//                     address: {
+//                       line1: ev.shippingAddress.addressLine[0],
+//                       city: ev.shippingAddress.city,
+//                       state: ev.shippingAddress.region,
+//                       postal_code: ev.shippingAddress.postalCode,
+//                       country: ev.shippingAddress.country,
+//                     },
+//                   }
+//                 : undefined,
+//             },
+//             { handleActions: false }
+//           );
+
+//         if (confirmError) {
+//           ev.complete("fail");
+//           toast.error(confirmError.message);
+//           return;
+//         }
+
+//         ev.complete("success");
+
+//         if (paymentIntent.status === "requires_action") {
+//           const { error: actionError } = await stripe.confirmCardPayment(
+//             clientSecret
+//           );
+//           if (actionError) {
+//             toast.error(actionError.message);
+//             return;
+//           }
+//         }
+
+//         if (paymentIntent.status === "succeeded") {
+//           try {
+//             // Save order to database
+//             await saveOrderToDatabase(paymentIntent, ev);
+//             window.location.href = `/checkout/success?stripe_payment_intent=${paymentIntent.id}`;
+//             setTimeout(() => {
+//               try {
+//                 clearCart();
+//               } catch (error) {
+//                 console.error("Error clearing cart:", error);
+//               }
+//             }, 0);
+//           } catch (orderError) {
+//             console.error("Error saving order:", orderError);
+//             toast.error("Payment succeeded but order creation failed. Please contact support.");
+//             return;
+//           }
+//         } else {
+//           window.location.href = `/checkout/failure?stripe_payment_intent=${paymentIntent.id}`;
+//         }
+//       } catch (error) {
+//         console.error("Google Pay error:", error);
+//         ev.complete("fail");
+//         toast.error("Payment failed. Please try again.");
+//       }
+//     });
+
+//     // Handle cancel event
+//     googlePayRequest.on("cancel", () => {
+//       console.log("🔄 Google Pay cancelled - re-enabling buttons");
+//       setTimeout(() => {
+//         setCanShowGooglePay(true);
+//         setIsLoading(false);
+//         setErrorMessage(null);
+//       }, 100);
+//     });
+
+//     return () => {
+//       googlePayRequest.off("paymentmethod");
+//       googlePayRequest.off("cancel");
+//     };
+//   }, [
+//     googlePayRequest,
+//     stripe,
+//     cart,
+//     shippingCost,
+//     clearCart,
+//     selectedShippingMethodRef,
+//   ]);
+
+//   // Handle Link Pay PaymentRequest events
+//   useEffect(() => {
+//     if (!linkPayRequest) return;
+
+//     linkPayRequest.on("paymentmethod", async (ev) => {
+//       try {
+//         // Create payment intent on your server
+//         const discountedCartTotal = cart.total - (cart.discount_total || 0);
+//         const amount = Math.max(0, (discountedCartTotal + shippingCost) * 100);
+
+//         const response = await fetch("/api/create-payment-intent", {
+//           method: "POST",
+//           headers: { "Content-Type": "application/json" },
+//           body: JSON.stringify({
+//             amount,
+//             currency: "usd",
+//             cart: {
+//               ...cart,
+//               shipping_address: shippingAddress,
+//               billing_address: billingAddress,
+//               customer_email: email,
+//             },
+//             shipping_method: selectedShippingMethodRef.current,
+//             shipping_cost: shippingCost,
+//           }),
+//         });
+
+//         if (!response.ok) {
+//           throw new Error("Failed to create payment intent");
+//         }
+
+//         const data = await response.json();
+//         const clientSecret = data.clientSecret;
+
+//         const { error: confirmError, paymentIntent } =
+//           await stripe.confirmCardPayment(
+//             clientSecret,
+//             {
+//               payment_method: ev.paymentMethod.id,
+//               shipping: ev.shippingAddress
+//                 ? {
+//                     name: `${ev.shippingAddress.recipient}`,
+//                     phone: ev.payerPhone,
+//                     address: {
+//                       line1: ev.shippingAddress.addressLine[0],
+//                       city: ev.shippingAddress.city,
+//                       state: ev.shippingAddress.region,
+//                       postal_code: ev.shippingAddress.postalCode,
+//                       country: ev.shippingAddress.country,
+//                     },
+//                   }
+//                 : undefined,
+//             },
+//             { handleActions: false }
+//           );
+
+//         if (confirmError) {
+//           ev.complete("fail");
+//           toast.error(confirmError.message);
+//           return;
+//         }
+
+//         ev.complete("success");
+
+//         if (paymentIntent.status === "requires_action") {
+//           const { error: actionError } = await stripe.confirmCardPayment(
+//             clientSecret
+//           );
+//           if (actionError) {
+//             toast.error(actionError.message);
+//             return;
+//           }
+//         }
+
+//         if (paymentIntent.status === "succeeded") {
+//           try {
+//             // Save order to database
+//             await saveOrderToDatabase(paymentIntent, ev);
+//             window.location.href = `/checkout/success?stripe_payment_intent=${paymentIntent.id}`;
+//             setTimeout(() => {
+//               try {
+//                 clearCart();
+//               } catch (error) {
+//                 console.error("Error clearing cart:", error);
+//               }
+//             }, 0);
+//           } catch (orderError) {
+//             console.error("Error saving order:", orderError);
+//             toast.error("Payment succeeded but order creation failed. Please contact support.");
+//             return;
+//           }
+//         } else {
+//           window.location.href = `/checkout/failure?stripe_payment_intent=${paymentIntent.id}`;
+//         }
+//       } catch (error) {
+//         console.error("Link Pay error:", error);
+//         ev.complete("fail");
+//         toast.error("Payment failed. Please try again.");
+//       }
+//     });
+
+//     // Handle cancel event
+//     linkPayRequest.on("cancel", () => {
+//       console.log("🔄 Link Pay cancelled - re-enabling buttons");
+//       setTimeout(() => {
+//         setCanShowLinkPay(true);
+//         setIsLoading(false);
+//         setErrorMessage(null);
+//       }, 100);
+//     });
+
+//     return () => {
+//       linkPayRequest.off("paymentmethod");
+//       linkPayRequest.off("cancel");
+//     };
+//   }, [
+//     linkPayRequest,
+//     stripe,
+//     cart,
+//     shippingCost,
+//     clearCart,
+//     selectedShippingMethodRef,
+//   ]);
+
+//   // Helper function to save order to database
+//   const saveOrderToDatabase = async (paymentIntent, paymentEvent) => {
+//     try {
+//       const orderData = {
+//         user_id: "ebd84961-eb53-46f6-af91-04cb2edbd40c",
+//         stripe_session_id: paymentIntent.client_secret,
+//         stripe_payment_intent: paymentIntent.id,
+//         total_amount: paymentIntent.amount / 100,
+//         status: "processing",
+//         payment_status:
+//           paymentIntent.status === "succeeded" ? "completed" : "failed",
+//         customer_email: paymentEvent.payerEmail || email,
+//         customer_name:
+//           paymentEvent.payerName ||
+//           `${shippingAddress?.firstName || ""} ${
+//             shippingAddress?.lastName || ""
+//           }`,
+//         customer_phone: paymentEvent.payerPhone || shippingAddress?.phone,
+//         shipping_address: JSON.stringify(
+//           paymentEvent.shippingAddress || shippingAddress
+//         ),
+//         billing_address: JSON.stringify(billingAddress),
+//         customer_products: JSON.stringify(
+//           cart.items.map((item) => ({
+//             product_id: item.product_id,
+//             variant_id: item.variant_id,
+//             title: item.title,
+//             variant_title: item.variant_title,
+//             quantity: item.quantity,
+//             unit_price: item.unit_price,
+//             total_price: item.unit_price * item.quantity,
+//             handle: item.product_handle,
+//             metadata: item.metadata,
+//           }))
+//         ),
+//         created_at: new Date().toISOString(),
+//         updated_at: new Date().toISOString(),
+//         coupon: cart.discount_code || null,
+//       };
+
+//       const { data: order, error: orderError } = await supabase
+//         .from("orders")
+//         .insert([orderData])
+//         .select()
+//         .single();
+//       console.log("Order created:", order, "Order error:", orderError);
+
+//       if (orderError) {
+//         console.error("Error saving order to Supabase:", orderError);
+//         throw new Error("Failed to save order");
+//       }
+
+//       // Insert order items into order_items table
+//       if (order && order.id) {
+//         const orderItems = cart.items.map((item) => ({
+//           order_id: order.id,
+//           bundle_type: item.variant_title || item.title || "",
+//           quantity: item.quantity,
+//           unit_price: item.unit_price,
+//           total_price: item.unit_price * item.quantity,
+//           created_at: new Date().toISOString(),
+//         }));
+
+//         const { error: itemsError } = await supabase
+//           .from("order_items")
+//           .insert(orderItems);
+
+//         if (itemsError) {
+//           console.error("Error saving order items:", itemsError);
+//         }
+//       }
+//     } catch (error) {
+//       console.error("Error saving order:", error);
+//       throw error;
+//     }
+//   };
+
+
+
+//   // Updated express checkout handler
+//   const handleExpressCheckout = async (method) => {
+//     console.log(`Express checkout triggered for method: ${method}`);
+//     setIsLoading(true);
+//     setErrorMessage(null);
+
+//     try {
+//       switch (method) {
+//         case "apple-pay":
+//           if (!canShowApplePay || !applePayRequest) {
+//             console.log('❌ Apple Pay not available:', {
+//               canShowApplePay,
+//               hasApplePayRequest: !!applePayRequest,
+//               userAgent: navigator.userAgent,
+//               protocol: window.location.protocol,
+//               isSafari: /Safari/.test(navigator.userAgent) && !/Chrome/.test(navigator.userAgent),
+//               isHttps: window.location.protocol === 'https:'
+//             });
+//             toast.error("Apple Pay is not supported on this browser or device. Please try another payment method.");
+//             setIsLoading(false);
+//             return;
+//           }
+          
+//           // Double-check that this is actually an Apple Pay PaymentRequest
+//           try {
+//             const canMakePayment = await applePayRequest.canMakePayment();
+//             if (!canMakePayment?.applePay) {
+//               console.log('❌ Apple Pay canMakePayment check failed:', canMakePayment);
+//               toast.error("Apple Pay is not supported on this browser or device. Please try another payment method.");
+//               setIsLoading(false);
+//               return;
+//             }
+//           } catch (checkError) {
+//             console.error('❌ Apple Pay canMakePayment check failed:', checkError);
+//             toast.error("Apple Pay is not supported on this browser or device. Please try another payment method.");
+//             setIsLoading(false);
+//             return;
+//           }
+          
+//           console.log('🎯 Triggering Apple Pay...');
+//           try {
+//             await applePayRequest.show();
+//           } catch (showError) {
+//             console.error('❌ Apple Pay show() failed:', showError);
+//             toast.error("Apple Pay is not supported on this browser or device. Please try another payment method.");
+//             setIsLoading(false);
+//           }
+//           break;
+//         case "google-pay":
+//           if (!canShowGooglePay || !googlePayRequest) {
+//             console.log('❌ Google Pay not available:', {
+//               canShowGooglePay,
+//               hasGooglePayRequest: !!googlePayRequest,
+//               userAgent: navigator.userAgent,
+//               protocol: window.location.protocol,
+//               hostname: window.location.hostname
+//             });
+//             toast.error("Google Pay is not available on this browser or device. Please try another payment method.");
+//             setIsLoading(false);
+//             return;
+//           }
+          
+//           // Double-check that this is actually a Google Pay PaymentRequest
+//           try {
+//             const canMakePayment = await googlePayRequest.canMakePayment();
+//             if (!canMakePayment?.googlePay) {
+//               console.log('❌ Google Pay canMakePayment check failed:', canMakePayment);
+//               toast.error("Google Pay is not available on this browser or device. Please try another payment method.");
+//               setIsLoading(false);
+//               return;
+//             }
+//           } catch (checkError) {
+//             console.error('❌ Google Pay canMakePayment check failed:', checkError);
+//             toast.error("Google Pay is not available on this browser or device. Please try another payment method.");
+//             setIsLoading(false);
+//             return;
+//           }
+          
+//           console.log('🎯 Triggering Google Pay...');
+//           try {
+//             await googlePayRequest.show();
+//           } catch (showError) {
+//             console.error('❌ Google Pay show() failed:', showError);
+//             toast.error("Google Pay is not available on this browser or device. Please try another payment method.");
+//             setIsLoading(false);
+//           }
+//           break;
+//         case "link":
+//           if (!canShowLinkPay || !linkPayRequest) {
+//             toast.error("Link Pay is not available on this browser or device. Please try another payment method.");
+//             setIsLoading(false);
+//             return;
+//           }
+          
+//           // Double-check that this is actually a Link Pay PaymentRequest
+//           try {
+//             const canMakePayment = await linkPayRequest.canMakePayment();
+//             if (!canMakePayment?.link) {
+//               console.log('❌ Link Pay canMakePayment check failed:', canMakePayment);
+//               toast.error("Link Pay is not available on this browser or device. Please try another payment method.");
+//               setIsLoading(false);
+//               return;
+//             }
+//           } catch (checkError) {
+//             console.error('❌ Link Pay canMakePayment check failed:', checkError);
+//             toast.error("Link Pay is not available on this browser or device. Please try another payment method.");
+//             setIsLoading(false);
+//             return;
+//           }
+          
+//           console.log('🎯 Triggering Link Pay...');
+//           try {
+//             await linkPayRequest.show();
+//           } catch (showError) {
+//             console.error('❌ Link Pay show() failed:', showError);
+//             toast.error("Link Pay is not available on this browser or device. Please try another payment method.");
+//             setIsLoading(false);
+//           }
+//           break;
+//         default:
+//           break;
+//       }
+//     } catch (error) {
+//       console.error("Express checkout error:", error);
+//       toast.error("Failed to initialize express checkout. Please try again.");
+//       setIsLoading(false);
+//     }
+//   };
+
+//   const handlePaymentMethodChange = (method) => {
+//     setSelectedPaymentMethod(method);
+//   };
+
+//   const validateForm = () => {
+//     if (!email) {
+//       setErrorMessage("Please enter your email address");
+//       return false;
+//     }
+//     if (!shippingAddress) {
+//       setErrorMessage("Please enter your shipping address");
+//       return false;
+//     }
+//     if (!billingAddress) {
+//       setErrorMessage("Please enter your billing address");
+//       return false;
+//     }
+//     if (!cardName) {
+//       setErrorMessage("Please enter the name on the card");
+//       return false;
+//     }
+//     return true;
+//   };
+
+//   const handleSubmit = async (event) => {
+//     event.preventDefault();
+
+//     localStorage.removeItem("utm_data");
+
+//     if (!validateForm()) {
+//       return;
+//     }
+
+//     setIsLoading(true);
+//     setErrorMessage(null);
+
+//     try {
+//       if (!stripe || !elements) {
+//         setErrorMessage("Payment system is not ready. Please try again.");
+//         setIsLoading(false);
+//         return;
+//       }
+
+//       // Use a mock clientSecret for demonstration, will be overwritten if real one is fetched
+//       let clientSecret = "mock_client_secret_123";
+
+//       // Calculate the amount after discounts
+//       const discountedCartTotal = cart.total - (cart.discount_total || 0);
+//       const amount = Math.max(
+//         0,
+//         (discountedCartTotal + shippingCostLocal) * 100
+//       );
+
+//       console.log(
+//         `[createPaymentIntent] Cart total: ${cart.total}, Discount: ${
+//           cart.discount_total || 0
+//         }, Final amount: ${amount / 100}`
+//       );
+
+//       const response = await fetch("/api/create-payment-intent", {
+//         method: "POST",
+//         headers: {
+//           "Content-Type": "application/json",
+//         },
+//         body: JSON.stringify({
+//           amount: amount,
+//           currency: "usd",
+//           cart: cart,
+//           shipping_method: selectedShippingMethodRef.current,
+//           shipping_cost: shippingCost,
+//         }),
+//       });
+
+//       if (!response.ok) {
+//         throw new Error("Failed to create payment intent");
+//       }
+
+//       const data = await response.json();
+//       clientSecret = data.clientSecret;
+
+//       const { error: paymentMethodError, paymentMethod } =
+//         await stripe.createPaymentMethod({
+//           type: "card",
+//           card: elements.getElement(CardNumberElement),
+//           billing_details: {
+//             name: cardName,
+//             email: email,
+//             phone: shippingAddress.phone,
+//             address: {
+//               line1: billingAddress?.address || shippingAddress.address,
+//               city: billingAddress?.city || shippingAddress.city,
+//               state: billingAddress?.state || shippingAddress.state,
+//               postal_code:
+//                 billingAddress?.postalCode || shippingAddress.postalCode,
+//               country: billingAddress?.country || shippingAddress.country,
+//             },
+//           },
+//         });
+
+//       if (paymentMethodError) {
+//         setErrorMessage(paymentMethodError.message);
+//         setIsLoading(false);
+//         return;
+//       }
+
+//       // Use shipping info from custom form
+//       const shipping = {
+//         name: `${shippingAddress.firstName} ${shippingAddress.lastName}`,
+//         phone: shippingAddress.phone,
+//         address: {
+//           line1: shippingAddress.address,
+//           city: shippingAddress.city,
+//           state: shippingAddress.state,
+//           postal_code: shippingAddress.postalCode,
+//           country: shippingAddress.country,
+//         },
+//       };
+//       const { error: confirmError, paymentIntent } =
+//         await stripe.confirmCardPayment(clientSecret, {
+//           payment_method: paymentMethod.id,
+//           shipping,
+//         });
+
+//       if (confirmError) {
+//         setErrorMessage(confirmError.message);
+//         setIsLoading(false);
+//         return;
+//       }
+
+//       const orderData = {
+//         user_id: "ebd84961-eb53-46f6-af91-04cb2edbd40c",
+//         stripe_session_id: clientSecret,
+//         stripe_payment_intent: paymentIntent.id,
+//         total_amount: paymentIntent.amount / 100,
+//         status: "processing",
+//         payment_status:
+//           paymentIntent.status === "succeeded" ? "completed" : "failed",
+//         customer_email: email,
+//         customer_name: `${shippingAddress.firstName} ${shippingAddress.lastName}`,
+//         customer_phone: shippingAddress.phone,
+//         shipping_address: JSON.stringify(shippingAddress),
+//         billing_address: JSON.stringify(billingAddress),
+//         customer_products: JSON.stringify(
+//           cart.items.map((item) => ({
+//             product_id: item.product_id,
+//             variant_id: item.variant_id,
+//             title: item.title,
+//             variant_title: item.variant_title,
+//             quantity: item.quantity,
+//             unit_price: item.unit_price,
+//             total_price: item.unit_price * item.quantity,
+//             handle: item.product_handle,
+//             metadata: item.metadata,
+//           }))
+//         ),
+//         created_at: new Date().toISOString(),
+//         updated_at: new Date().toISOString(),
+//         coupon: cart.discount_code || null,
+//       };
+
+//       const { data: order, error: orderError } = await supabase
+//         .from("orders")
+//         .insert([orderData])
+//         .select()
+//         .single();
+//       console.log("Order created:", order, "Order error:", orderError);
+
+//       if (orderError) {
+//         console.error("Error saving order to Supabase:", orderError);
+//         throw new Error("Failed to save order");
+//       }
+
+//       // Insert order items into order_items table
+//       if (order && order.id) {
+//         const orderItems = cart.items.map((item) => ({
+//           order_id: order.id,
+//           bundle_type: item.variant_title || item.title || "",
+//           quantity: item.quantity,
+//           unit_price: item.unit_price,
+//           total_price: item.unit_price * item.quantity,
+//           created_at: new Date().toISOString(),
+//         }));
+//         const { error: orderItemsError } = await supabase
+//           .from("order_items")
+//           .insert(orderItems);
+//         if (orderItemsError) {
+//           console.error("Error saving order items:", orderItemsError);
+//           // Not throwing here so the order still completes
+//         }
+//       }
+
+//       if (paymentIntent.status === "succeeded") {
+//         window.location.href = `/checkout/success?stripe_payment_intent=${paymentIntent.id}`;
+//         setTimeout(() => {
+//           try {
+//             clearCart();
+//           } catch (error) {
+//             console.error("Error clearing cart:", error);
+//           }
+//         }, 0);
+//       } else {
+//         window.location.href = `/checkout/failure?stripe_payment_intent=${paymentIntent.id}`;
+//       }
+//     } catch (error) {
+//       console.error("Payment error:", error);
+//       setErrorMessage(
+//         error.message || "An error occurred during payment. Please try again."
+//       );
+//     } finally {
+//       setIsLoading(false);
+//     }
+//   };
+
+//   // Auto-detect user country on mount
+//   useEffect(() => {
+//     if (!shippingAddress || !shippingAddress.country) {
+//       fetch("https://ipapi.co/json/")
+//         .then((res) => res.json())
+//         .then((data) => {
+//           if (data && data.country_code) {
+//             const found = COUNTRY_OPTIONS.find(
+//               (opt) => opt.code === data.country_code
+//             );
+//             if (found) {
+//               const regions = getRegionsForCountryCode(data.country_code);
+//               const capital = COUNTRY_CAPITAL_MAP[data.country_code];
+//               const stateValue = getCapitalRegion(regions, capital);
+//               setShippingAddress((prev) => ({
+//                 ...prev,
+//                 country: data.country_code,
+//                 state: stateValue,
+//               }));
+//             }
+//           }
+//         })
+//         .catch(() => {});
+//     }
+//   }, []);
+
+//   // Sync billing address with shipping address if checkbox is checked
+//   useEffect(() => {
+//     if (useBillingAsShipping) {
+//       setBillingAddress(shippingAddress);
+//     } else {
+//       setBillingAddress(null);
+//     }
+//   }, [useBillingAsShipping, shippingAddress]);
+
+//   useEffect(() => {
+//     const timeout = setTimeout(() => {
+//       // Mac layout
+//       if (expressCheckoutMacRef.current) {
+//         const el = expressCheckoutMacRef.current.querySelector(
+//           'iframe, button, [role="button"]'
+//         );
+//         if (!el || el.offsetHeight === 0 || el.offsetWidth === 0) {
+//           setShowCustomLinkFallbackMac(true);
+//         } else {
+//           setShowCustomLinkFallbackMac(false);
+//         }
+//       } else {
+//         setShowCustomLinkFallbackMac(true);
+//       }
+//       // Windows layout
+//       if (expressCheckoutWinRef.current) {
+//         const el = expressCheckoutWinRef.current.querySelector(
+//           'iframe, button, [role="button"]'
+//         );
+//         if (!el || el.offsetHeight === 0 || el.offsetWidth === 0) {
+//           setShowCustomLinkFallbackWin(true);
+//         } else {
+//           setShowCustomLinkFallbackWin(false);
+//         }
+//       } else {
+//         setShowCustomLinkFallbackWin(true);
+//       }
+//     }, 800);
+//     return () => clearTimeout(timeout);
+//   }, [cart, shippingCost]);
+
+//   if (isCartLoading) {
+//     return (
+//       <div className="min-h-screen bg-gray-50 py-12">
+//         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+//           <div className="max-w-2xl mx-auto">
+//             <div className="bg-white shadow rounded-lg p-6">
+//               <div className="animate-pulse">
+//                 <div className="h-4 bg-gray-200 rounded w-1/4 mb-4"></div>
+//                 <div className="space-y-3">
+//                   {[1, 2, 3].map((i) => (
+//                     <div key={i} className="flex items-center space-x-4">
+//                       <div className="h-16 w-16 bg-gray-200 rounded"></div>
+//                       <div className="flex-1">
+//                         <div className="h-4 bg-gray-200 rounded w-3/4"></div>
+//                         <div className="h-4 bg-gray-200 rounded w-1/2 mt-2"></div>
+//                       </div>
+//                     </div>
+//                   ))}
+//                 </div>
+//               </div>
+//             </div>
+//           </div>
+//         </div>
+//       </div>
+//     );
+//   }
+
+//   if (!cart || cart.items.length === 0) {
+//     return (
+//       <div className="min-h-screen bg-gray-50 py-12">
+//         <div className="max-w-7xl mt-[100px] mx-auto px-4 sm:px-6 lg:px-8">
+//           <div className="max-w-2xl mx-auto">
+//             <div className="bg-white shadow rounded-lg p-6 text-center">
+//               <h2 className="text-2xl font-bold text-gray-900 mb-4">
+//                 Your cart is empty
+//               </h2>
+//               <p className="text-gray-600 mb-6">
+//                 Please add some items to your cart before checking out.
+//               </p>
+//               <Link
+//                 href="/products/komet"
+//                 className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-blue-600 hover:bg-blue-700"
+//               >
+//                 Continue Shopping
+//               </Link>
+//             </div>
+//           </div>
+//         </div>
+//       </div>
+//     );
+//   }
+
+//   return (
+//     <>
+
+//       {/* Payment Element Modal for Link */}
+//       {showPaymentElement && (
+//         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-60">
+//           <div className="bg-[#161B22] p-8 rounded-lg shadow-lg max-w-md w-full relative">
+//             <button
+//               className="absolute top-2 right-2 text-white text-2xl"
+//               onClick={() => {
+//                 setShowPaymentElement(false);
+//                 setClientSecret(null);
+//               }}
+//               aria-label="Close"
+//             >
+//               ×
+//             </button>
+//             <h2 className="text-lg font-semibold mb-4 text-white">
+//               Pay with Link
+//             </h2>
+//             {clientSecret ? (
+//               <Elements stripe={stripePromise} options={{ clientSecret }}>
+//                 <LinkPaymentForm
+//                   onSuccess={(paymentIntent) => {
+//                     setShowPaymentElement(false);
+//                     setClientSecret(null);
+//                     window.location.href = `/checkout/success?stripe_payment_intent=${paymentIntent.id}`;
+//                     setTimeout(() => {
+//                       try {
+//                         clearCart();
+//                       } catch (error) {
+//                         console.error("Error clearing cart:", error);
+//                       }
+//                     }, 0);
+//                   }}
+//                   onError={(error) => {
+//                     setErrorMessage(error.message);
+//                     setShowPaymentElement(false);
+//                     setClientSecret(null);
+//                   }}
+//                   cart={cart}
+//                   shippingAddress={shippingAddress}
+//                   billingAddress={billingAddress}
+//                   email={email}
+//                   shippingCost={shippingCost}
+//                   selectedShippingMethodRef={selectedShippingMethodRef}
+//                 />
+//               </Elements>
+//             ) : (
+//               <div className="text-center py-8">
+//                 <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-white mx-auto mb-4"></div>
+//                 <p className="text-gray-400">Loading payment form...</p>
+//               </div>
+//             )}
+//           </div>
+//         </div>
+//       )}
+//       <form data-track="order" onSubmit={handleSubmit} className="space-y-4">
+//         <div className="space-y-4">
+//           {/* Express Checkout Section - Custom Layout by OS */}
+//           <div className="flex justify-between items-center">
+//             <h2 className="text-lg font-semibold">Express checkout</h2>
+//           </div>
+          
+//           {/* Debug info for PaymentRequest */}
+//           {/* {process.env.NODE_ENV === 'development' && (
+//             <div className="text-xs text-gray-500 bg-gray-800 p-2 rounded">
+//               <div>🔍 PaymentRequest Debug:</div>
+//               <div>• Apple Pay: {canShowApplePay ? '✅' : '❌'}</div>
+//               <div>• Google Pay: {canShowGooglePay ? '✅' : '❌'}</div>
+//               <div>• Link Pay: {canShowLinkPay ? '✅' : '❌'}</div>
+//               <div>• Cart Total: ${cart?.total || 0}</div>
+//               <div>• Shipping Cost: ${shippingCost || 0}</div>
+//               <div>• Country: {shippingAddress?.country || 'US'}</div>
+//               <div>• Protocol: {typeof window !== 'undefined' ? window.location.protocol : 'unknown'}</div>
+//               <div>• Hostname: {typeof window !== 'undefined' ? window.location.hostname : 'unknown'}</div>
+//               <div>• Browser: {typeof window !== 'undefined' ? navigator.userAgent.split(' ').pop() : 'unknown'}</div>
+//               <div>• Safari: {typeof window !== 'undefined' ? (/Safari/.test(navigator.userAgent) && !/Chrome/.test(navigator.userAgent) ? '✅' : '❌') : 'unknown'}</div>
+//               <div>• Chrome: {typeof window !== 'undefined' ? (/Chrome/.test(navigator.userAgent) && !/Edge/.test(navigator.userAgent) ? '✅' : '❌') : 'unknown'}</div>
+//               <div>• Mac/iOS: {typeof window !== 'undefined' ? (/Mac|iPhone|iPad|iPod/.test(navigator.userAgent) ? '✅' : '❌') : 'unknown'}</div>
+//               <div>• Ngrok: {typeof window !== 'undefined' ? (window.location.hostname.includes('ngrok') ? '✅' : '❌') : 'unknown'}</div>
+//               <div>• Platform: {platform}</div>
+//             </div>
+//           )} */}
+          
+//           {/* Unified Express Checkout Layout */}
+//           <div className="flex flex-col gap-4 mb-4">
+//             {/* {!canShowApplePay && !canShowGooglePay && !canShowLinkPay && (
+//               <div className="text-sm text-gray-400 text-center mb-2">
+//                 Apple Pay, Google Pay, and Link Pay are not available on this device
+//                 <br />
+//                 <small>Apple Pay: Requires Safari on Mac/iOS | Google Pay: Requires Chrome with HTTPS | Link Pay: Requires HTTPS and Link account</small>
+//               </div>
+//             )} */}
+            
+//             {/* Top row: Link Pay full width */}
+//             <div className="w-full">
+//               <button
+//                 type="button"
+//                 className={`w-full flex items-center justify-center bg-[#00c767] border border-gray-700 rounded-lg py-3 transition-colors ${
+//                   isLoading || !canShowLinkPay
+//                     ? "opacity-50 cursor-not-allowed"
+//                     : "hover:bg-green-500"
+//                 }`}
+//                 onClick={() => handleExpressCheckout("link")}
+//                 disabled={isLoading || !canShowLinkPay}
+//                 title={!canShowLinkPay ? "Link Pay requires HTTPS and Link account setup" : "Pay with Link"}
+//               >
+//                 <img
+//                   src="/assets/payment/pay-link.png"
+//                   alt="Link Pay"
+//                   className="h-6 mr-2"
+//                   style={{ height: 24 }}
+//                 />
+//                 {/* <span className="text-white font-semibold">Link</span> */}
+//               </button>
+//             </div>
+            
+//             {/* Bottom row: Apple Pay and Google Pay side-by-side */}
+//             <div className="flex flex-row gap-4">
+//               {/* Apple Pay */}
+//               <button
+//                 type="button"
+//                 className={`flex-1 flex items-center justify-center bg-white border border-gray-700 rounded-lg py-2 transition-colors ${
+//                   isLoading || !canShowApplePay
+//                     ? "opacity-50 cursor-not-allowed"
+//                     : "hover:bg-gray-200"
+//                 }`}
+//                 onClick={() => handleExpressCheckout("apple-pay")}
+//                 disabled={isLoading || !canShowApplePay}
+//                 title={!canShowApplePay ? "Apple Pay requires Safari on Mac/iOS" : "Pay with Apple Pay"}
+//               >
+//                 <img
+//                   src="/assets/payment/apple-pay.png"
+//                   alt="Apple Pay"
+//                   className="h-8 mr-2 w-16"
+//                   style={{ height: 28 }}
+//                 />
+//                 {/* <span className="text-black font-semibold">Pay</span> */}
+//               </button>
+              
+//               {/* Google Pay */}
+//               <button
+//                 type="button"
+//                 className={`flex-1 flex items-center justify-center bg-white border border-gray-700 rounded-lg py-2 transition-colors ${
+//                   isLoading || !canShowGooglePay
+//                     ? "opacity-50 cursor-not-allowed"
+//                     : "hover:bg-gray-200"
+//                 }`}
+//                 onClick={() => handleExpressCheckout("google-pay")}
+//                 disabled={isLoading || !canShowGooglePay}
+//                 title={!canShowGooglePay ? "Google Pay requires Chrome with HTTPS and Google Pay setup" : "Pay with Google Pay"}
+//               >
+//                 <img
+//                   src="/assets/payment/google-pay.png"
+//                   alt="Google Pay"
+//                   className="h-6 mr-2"
+//                   style={{ height: 24 }}
+//                 />
+//                 <span className="text-black font-semibold">Pay</span>
+//               </button>
+//             </div>
+//           </div>
+
+//           {/* Divider */}
+//           <div className="flex items-center">
+//             <div className="flex-grow border-t border-gray-600"></div>
+//             <span className="px-4 text-gray-400">OR</span>
+//             <div className="flex-grow border-t border-gray-600"></div>
+//           </div>
+
+//           {/* Contact Section */}
+//           <div className="space-y-4">
+//             <h2 className="text-lg font-semibold">Contact</h2>
+//             <input
+//               type="email"
+//               placeholder="Email"
+//               value={email}
+//               onChange={(e) => setEmail(e.target.value)}
+//               className="w-full p-3 rounded-lg bg-[#0D0D0D] border border-gray-600 text-white focus:border-blue-500 focus:outline-none focus:ring-0 transition-colors"
+//               required
+//               autoComplete="email"
+//             />
+//             <div className="flex items-center">
+//               <input
+//                 type="checkbox"
+//                 id="newsletter"
+//                 className="mr-2 accent-[#3498DB] w-4 h-4 border-teal-500 rounded-sm cursor-pointer"
+//               />
+//               <label
+//                 htmlFor="newsletter"
+//                 className="text-sm text-white cursor-pointer"
+//               >
+//                 Email me with news and offers
+//               </label>
+//             </div>
+//           </div>
+
+//           {/* Shipping Address Section */}
+//           <div className="space-y-4 text-white">
+//             <h2 className="text-lg font-semibold">Delivery</h2>
+
+//             {/* Country/Region */}
+//             <div className="relative cursor-pointer">
+//               <select
+//                 className="appearance-none cursor-pointer w-full bg-[#0D0D0D] text-white placeholder-white/70 p-3 rounded-lg border border-gray-600 focus:border-blue-500 focus:outline-none focus:ring-0 transition-colors"
+//                 value={shippingAddress?.country || ""}
+//                 onChange={(e) => {
+//                   const code = e.target.value;
+//                   const regions = getRegionsForCountryCode(code);
+//                   const capital = COUNTRY_CAPITAL_MAP[code];
+//                   const stateValue = getCapitalRegion(regions, capital);
+//                   setShippingAddress((prev) => ({
+//                     ...prev,
+//                     country: code,
+//                     state: prev && prev.state ? prev.state : stateValue,
+//                   }));
+//                 }}
+//                 required
+//                 autoComplete="country"
+//               >
+//                 <option value="" disabled>
+//                   Country
+//                 </option>
+//                 {COUNTRY_OPTIONS.map((opt) => (
+//                   <option key={opt.code} value={opt.code}>
+//                     {opt.name}
+//                   </option>
+//                 ))}
+//               </select>
+
+//               {/* Custom dropdown arrow */}
+//               <div className="pointer-events-none absolute right-4 top-1/2 transform -translate-y-1/2">
+//                 <svg
+//                   className="w-4 h-4 text-white"
+//                   fill="none"
+//                   stroke="currentColor"
+//                   strokeWidth="2"
+//                   viewBox="0 0 24 24"
+//                 >
+//                   <path d="M6 9l6 6 6-6" />
+//                 </svg>
+//               </div>
+//             </div>
+
+//             {/* First/Last Name */}
+//             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+//               <input
+//                 type="text"
+//                 placeholder="First name"
+//                 className="w-full p-3 rounded-lg bg-[#0D0D0D] border border-gray-600 text-white focus:border-blue-500 focus:outline-none focus:ring-0 transition-colors"
+//                 value={shippingAddress?.firstName || ""}
+//                 onChange={(e) =>
+//                   setShippingAddress({
+//                     ...shippingAddress,
+//                     firstName: e.target.value,
+//                   })
+//                 }
+//                 required
+//                 autoComplete="given-name"
+//               />
+//               <input
+//                 type="text"
+//                 placeholder="Last name"
+//                 className="w-full p-3 rounded-lg bg-[#0D0D0D] border border-gray-600 text-white focus:border-blue-500 focus:outline-none focus:ring-0 transition-colors"
+//                 value={shippingAddress?.lastName || ""}
+//                 onChange={(e) =>
+//                   setShippingAddress({
+//                     ...shippingAddress,
+//                     lastName: e.target.value,
+//                   })
+//                 }
+//                 required
+//                 autoComplete="family-name"
+//               />
+//             </div>
+
+//             {/* Company (optional) */}
+//             <input
+//               type="text"
+//               placeholder="Company (optional)"
+//               className="w-full p-3 rounded-lg bg-[#0D0D0D] border border-gray-600 text-white focus:border-blue-500 focus:outline-none focus:ring-0 transition-colors"
+//               value={shippingAddress?.company || ""}
+//               onChange={(e) =>
+//                 setShippingAddress({
+//                   ...shippingAddress,
+//                   company: e.target.value,
+//                 })
+//               }
+//               autoComplete="organization"
+//             />
+
+//             {/* Address */}
+//             <input
+//               type="text"
+//               placeholder="Address"
+//               className="w-full p-3 rounded-lg bg-[#0D0D0D] border border-gray-600 text-white focus:border-blue-500 focus:outline-none focus:ring-0 transition-colors"
+//               value={shippingAddress?.address || ""}
+//               onChange={(e) =>
+//                 setShippingAddress({
+//                   ...shippingAddress,
+//                   address: e.target.value,
+//                 })
+//               }
+//               required
+//               autoComplete="address-line1"
+//             />
+
+//             {/* Apartment (optional) */}
+//             <input
+//               type="text"
+//               placeholder="Apartment, suite, etc. (optional)"
+//               className="w-full p-3 rounded-lg bg-[#0D0D0D] border border-gray-600 text-white focus:border-blue-500 focus:outline-none focus:ring-0 transition-colors"
+//               value={shippingAddress?.apartment || ""}
+//               onChange={(e) =>
+//                 setShippingAddress({
+//                   ...shippingAddress,
+//                   apartment: e.target.value,
+//                 })
+//               }
+//               autoComplete="address-line2"
+//             />
+
+//             {/* City, State, ZIP code */}
+//             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+//               <input
+//                 type="text"
+//                 placeholder="City"
+//                 className="w-full p-3 rounded-lg bg-[#0D0D0D] border border-gray-600 text-white focus:border-blue-500 focus:outline-none focus:ring-0 transition-colors"
+//                 value={shippingAddress?.city || ""}
+//                 onChange={(e) =>
+//                   setShippingAddress({
+//                     ...shippingAddress,
+//                     city: e.target.value,
+//                   })
+//                 }
+//                 required
+//                 autoComplete="address-level2"
+//               />
+
+//               {/* Styled State Dropdown */}
+//               <div className="relative">
+//                 <select
+//                   className="appearance-none cursor-pointer bg-[#0D0D0D] text-white placeholder-white/70 p-3 rounded-lg border border-gray-600 w-full focus:border-blue-500 focus:outline-none focus:ring-0 transition-colors"
+//                   value={shippingAddress?.state || ""}
+//                   onChange={(e) =>
+//                     setShippingAddress({
+//                       ...shippingAddress,
+//                       state: e.target.value,
+//                     })
+//                   }
+//                   required
+//                   autoComplete="address-level1"
+//                 >
+//                   <option value="" disabled>
+//                     State/Province/Region
+//                   </option>
+//                   {(() => {
+//                     const regions = getRegionsForCountryCode(
+//                       shippingAddress?.country
+//                     );
+//                     if (regions.length > 0) {
+//                       return regions.map((region) => (
+//                         <option key={region} value={region}>
+//                           {region}
+//                         </option>
+//                       ));
+//                     } else {
+//                       return (
+//                         <option value="N/A" disabled>
+//                           No regions available
+//                         </option>
+//                       );
+//                     }
+//                   })()}
+//                 </select>
+//                 {/* Custom dropdown icon */}
+//                 <div className="pointer-events-none absolute right-4 top-1/2 transform -translate-y-1/2">
+//                   <svg
+//                     className="w-4 h-4 text-white"
+//                     fill="none"
+//                     stroke="currentColor"
+//                     strokeWidth="2"
+//                     viewBox="0 0 24 24"
+//                   >
+//                     <path d="M6 9l6 6 6-6" />
+//                   </svg>
+//                 </div>
+//               </div>
+
+//               <input
+//                 type="text"
+//                 placeholder="ZIP code"
+//                 className="w-full p-3 rounded-lg bg-[#0D0D0D] border border-gray-600 text-white focus:border-blue-500 focus:outline-none focus:ring-0 transition-colors"
+//                 value={shippingAddress?.postalCode || ""}
+//                 onChange={(e) =>
+//                   setShippingAddress({
+//                     ...shippingAddress,
+//                     postalCode: e.target.value,
+//                   })
+//                 }
+//                 required
+//                 autoComplete="postal-code"
+//               />
+//             </div>
+
+//             {/* Phone */}
+//             <div className="relative">
+//               <input
+//                 type="tel"
+//                 placeholder="Phone"
+//                 className="w-full p-3 rounded-lg bg-[#0D0D0D] border border-gray-600 text-white focus:border-blue-500 focus:outline-none focus:ring-0 transition-colors"
+//                 value={shippingAddress?.phone || ""}
+//                 onChange={(e) =>
+//                   setShippingAddress({
+//                     ...shippingAddress,
+//                     phone: e.target.value,
+//                   })
+//                 }
+//                 required
+//                 autoComplete="tel"
+//               />
+//               <button
+//                 type="button"
+//                 tabIndex={-1}
+//                 className="absolute right-3 top-1/2 transform -translate-y-1/2"
+//                 title="Required for delivery updates"
+//                 style={{ pointerEvents: "none" }}
+//               >
+//                 <svg
+//                   className="w-5 h-5 text-gray-400"
+//                   fill="none"
+//                   stroke="currentColor"
+//                   strokeWidth="2"
+//                   viewBox="0 0 24 24"
+//                 >
+//                   <circle cx="12" cy="12" r="10" />
+//                   <path d="M12 16v-4" />
+//                   <circle cx="12" cy="8" r="1" />
+//                 </svg>
+//               </button>
+//             </div>
+//           </div>
+
+//           {/* Shipping Method Section */}
+//           <div className="space-y-4">
+//             <h2 className="text-lg font-semibold">Shipping Method</h2>
+//             <div className="space-y-3">
+//               <div className="border bg-[#0D0D0D] rounded-lg border-[#3498DB]">
+//                 <div className="p-4 flex items-center justify-between">
+//                   <div className="flex items-center">
+//                     <label htmlFor="standard">
+//                       <div className="text-white">Standard Shipping</div>
+//                       <div className="text-sm text-gray-400">
+//                         5-7 business days
+//                       </div>
+//                     </label>
+//                   </div>
+//                   <span className="font-semibold text-white">
+//                     ${standardCost.toFixed(2)}
+//                   </span>
+//                 </div>
+//               </div>
+//             </div>
+//           </div>
+
+//           {/* Payment Section */}
+//           <div className="space-y-4">
+//             <h2 className="text-lg font-semibold">Payment</h2>
+//             <div className="bg-[#0D0D0D] rounded-lg p-4">
+//               <div className="flex items-center justify-between mb-4">
+//                 <div className="flex items-center">
+//                   <input
+//                     type="radio"
+//                     id="credit-card"
+//                     name="payment-method"
+//                     checked={selectedPaymentMethod === "credit-card"}
+//                     onChange={() => handlePaymentMethodChange("credit-card")}
+//                     className="mr-3 accent-[#3498DB]"
+//                   />
+//                   <label htmlFor="credit-card" className="text-white">
+//                     Credit card
+//                   </label>
+//                 </div>
+//                 <div className="flex items-center space-x-2">
+//                   <Image
+//                     src="/assets/payment/visa.svg"
+//                     alt="Visa"
+//                     width={32}
+//                     height={20}
+//                     unoptimized
+//                   />
+//                   <Image
+//                     src="/assets/payment/mastercard.svg"
+//                     alt="Mastercard"
+//                     width={32}
+//                     height={20}
+//                     unoptimized
+//                   />
+//                   <Image
+//                     src="/assets/payment/maestro.ByfUQi1c.svg"
+//                     alt="Maestro"
+//                     width={32}
+//                     height={20}
+//                     unoptimized
+//                   />
+//                   <Image
+//                     src="/assets/payment/amex.Csr7hRoy.svg"
+//                     alt="American Express"
+//                     width={32}
+//                     height={20}
+//                     unoptimized
+//                   />
+//                   <Image
+//                     src="/assets/payment/unionpay.8M-Boq_z.svg"
+//                     alt="Union Pay"
+//                     width={32}
+//                     height={20}
+//                     className="hidden md:block"
+//                     unoptimized
+//                   />
+//                 </div>
+//               </div>
+
+//               <div className="space-y-4">
+//                 <div className="relative">
+//                   <CardNumberElement
+//                     options={{
+//                       style: {
+//                         base: {
+//                           fontSize: "16px",
+//                           color: "#ffffff",
+//                           "::placeholder": {
+//                             color: "#6B7280",
+//                           },
+//                           backgroundColor: "#0D0D0D",
+//                         },
+//                       },
+//                       classes: {
+//                         base: "w-full p-3 rounded bg-transparent border border-gray-600 text-white focus:border-[#3498DB] focus:outline-none focus:ring-0 transition-colors",
+//                       },
+//                     }}
+//                   />
+//                 </div>
+
+//                 <div className="grid grid-cols-2 gap-4">
+//                   <CardExpiryElement
+//                     options={{
+//                       style: {
+//                         base: {
+//                           fontSize: "16px",
+//                           color: "#ffffff",
+//                           "::placeholder": {
+//                             color: "#6B7280",
+//                           },
+//                           backgroundColor: "#0D0D0D",
+//                         },
+//                       },
+//                       classes: {
+//                         base: "p-3 rounded bg-transparent border border-gray-600 text-white focus:border-[#3498DB] focus:outline-none focus:ring-0 transition-colors",
+//                       },
+//                     }}
+//                   />
+//                   <div className="relative">
+//                     <CardCvcElement
+//                       options={{
+//                         style: {
+//                           base: {
+//                             fontSize: "16px",
+//                             color: "#ffffff",
+//                             "::placeholder": {
+//                               color: "#6B7280",
+//                             },
+//                             backgroundColor: "#0D0D0D",
+//                           },
+//                         },
+//                         classes: {
+//                           base: "p-3 rounded bg-transparent border border-gray-600 text-white focus:border-[#3498DB] focus:outline-none focus:ring-0 transition-colors",
+//                         },
+//                       }}
+//                     />
+//                     <button
+//                       type="button"
+//                       className="absolute right-3 top-1/2 transform -translate-y-1/2"
+//                       onClick={() => setShowCardTooltip(!showCardTooltip)}
+//                     >
+//                       <svg
+//                         className="w-5 h-5 text-gray-400"
+//                         fill="none"
+//                         stroke="currentColor"
+//                         viewBox="0 0 24 24"
+//                       >
+//                         <path
+//                           strokeLinecap="round"
+//                           strokeLinejoin="round"
+//                           strokeWidth="2"
+//                           d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+//                         />
+//                       </svg>
+//                     </button>
+//                   </div>
+//                 </div>
+
+//                 <input
+//                   type="text"
+//                   placeholder="Name on card"
+//                   value={cardName}
+//                   onChange={(e) => setCardName(e.target.value)}
+//                   className="w-full p-3 rounded bg-transparent border border-gray-600 text-white focus:border-[#3498DB] focus:outline-none focus:ring-0 transition-colors"
+//                   required
+//                 />
+
+//                 {/* <div className="mt-4">
+//                   <h2 className="text-lg font-semibold mb-2">Billing Address</h2>
+//                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+//                     <input
+//                       type="text"
+//                       placeholder="First Name"
+//                       className="bg-[#0D0D0D] text-white placeholder-white/70 p-3 rounded border border-gray-600 w-full focus:border-blue-500 focus:outline-none focus:ring-0 transition-colors"
+//                       value={billingAddress?.firstName || ""}
+//                       onChange={e => setBillingAddress({ ...billingAddress, firstName: e.target.value })}
+//                       required
+//                       autoComplete="given-name"
+//                     />
+//                     <input
+//                       type="text"
+//                       placeholder="Last Name"
+//                       className="bg-[#0D0D0D] text-white placeholder-white/70 p-3 rounded border border-gray-600 w-full focus:border-blue-500 focus:outline-none focus:ring-0 transition-colors"
+//                       value={billingAddress?.lastName || ""}
+//                       onChange={e => setBillingAddress({ ...billingAddress, lastName: e.target.value })}
+//                       required
+//                       autoComplete="family-name"
+//                     />
+//                   </div>
+//                   <input
+//                     type="text"
+//                     placeholder="Address"
+//                     className="bg-[#0D0D0D] text-white placeholder-white/70 p-3 rounded border border-gray-600 w-full mt-4 focus:border-blue-500 focus:outline-none focus:ring-0 transition-colors"
+//                     value={billingAddress?.address || ""}
+//                     onChange={e => setBillingAddress({ ...billingAddress, address: e.target.value })}
+//                     required
+//                     autoComplete="address-line1"
+//                   />
+//                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+//                     <input
+//                       type="text"
+//                       placeholder="City"
+//                       className="bg-[#0D0D0D] text-white placeholder-white/70 p-3 rounded border border-gray-600 w-full focus:border-blue-500 focus:outline-none focus:ring-0 transition-colors"
+//                       value={billingAddress?.city || ""}
+//                       onChange={e => setBillingAddress({ ...billingAddress, city: e.target.value })}
+//                       required
+//                       autoComplete="address-level2"
+//                     />
+//                     <input
+//                       type="text"
+//                       placeholder="State/Province"
+//                       className="bg-[#0D0D0D] text-white placeholder-white/70 p-3 rounded border border-gray-600 w-full focus:border-blue-500 focus:outline-none focus:ring-0 transition-colors"
+//                       value={billingAddress?.state || ""}
+//                       onChange={e => setBillingAddress({ ...billingAddress, state: e.target.value })}
+//                       required
+//                       autoComplete="address-level1"
+//                     />
+//                   </div>
+//                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+//                     <input
+//                       type="text"
+//                       placeholder="ZIP/Postal Code"
+//                       className="bg-[#0D0D0D] text-white placeholder-white/70 p-3 rounded border border-gray-600 w-full focus:border-blue-500 focus:outline-none focus:ring-0 transition-colors"
+//                       value={billingAddress?.postalCode || ""}
+//                       onChange={e => setBillingAddress({ ...billingAddress, postalCode: e.target.value })}
+//                       required
+//                       autoComplete="postal-code"
+//                     />
+//                     <select
+//                       className="bg-[#0D0D0D] text-white placeholder-white/70 p-3 rounded border border-gray-600 w-full focus:border-blue-500 focus:outline-none focus:ring-0 transition-colors"
+//                       value={billingAddress?.country || ""}
+//                       onChange={e => setBillingAddress({ ...billingAddress, country: e.target.value })}
+//                       required
+//                       autoComplete="country"
+//                     >
+//                       <option value="" disabled>Select Country</option>
+//                       {COUNTRY_OPTIONS.map(opt => (
+//                         <option key={opt.code} value={opt.code}>{opt.name}</option>
+//                       ))}
+//                     </select>
+//                   </div>
+//                   <input
+//                     type="tel"
+//                     placeholder="Phone"
+//                     className="bg-[#0D0D0D] text-white placeholder-white/70 p-3 rounded border border-gray-600 w-full mt-4 focus:border-blue-500 focus:outline-none focus:ring-0 transition-colors"
+//                     value={billingAddress?.phone || ""}
+//                     onChange={e => setBillingAddress({ ...billingAddress, phone: e.target.value })}
+//                     required
+//                     autoComplete="tel"
+//                   />
+//                 </div> */}
+//               </div>
+//             </div>
+//           </div>
+
+//           <div className="mt-8">
+//             <div className="flex items-center mb-2">
+//               <input
+//                 type="checkbox"
+//                 id="useBillingAsShipping"
+//                 checked={useBillingAsShipping}
+//                 onChange={(e) => setUseBillingAsShipping(e.target.checked)}
+//                 className="mr-2 accent-[#3498DB] w-5 h-5 border-teal-500 rounded-sm cursor-pointer"
+//               />
+//               <label
+//                 htmlFor="useBillingAsShipping"
+//                 className="text-md text-white cursor-pointer"
+//               >
+//                 Use shipping address as billing address
+//               </label>
+//             </div>
+//             <div
+//               className={`smooth-collapse${
+//                 useBillingAsShipping ? " hide" : ""
+//               }`}
+//               aria-hidden={useBillingAsShipping}
+//             >
+//               <div className="space-y-4 text-white pt-6">
+//                 <h2 className="text-lg font-semibold">Billing address</h2>
+
+//                 {/* Country/Region */}
+//                 <div className="relative cursor-pointer">
+//                   <select
+//                     className="appearance-none cursor-pointer w-full bg-[#0D0D0D] text-white placeholder-white/70 p-3 rounded-lg border border-gray-600 focus:border-blue-500 focus:outline-none focus:ring-0 transition-colors"
+//                     value={billingAddress?.country || ""}
+//                     onChange={(e) =>
+//                       setBillingAddress({
+//                         ...billingAddress,
+//                         country: e.target.value,
+//                       })
+//                     }
+//                     required
+//                     autoComplete="country"
+//                   >
+//                     <option value="" disabled>
+//                       Country
+//                     </option>
+//                     {COUNTRY_OPTIONS.map((opt) => (
+//                       <option key={opt.code} value={opt.code}>
+//                         {opt.name}
+//                       </option>
+//                     ))}
+//                   </select>
+//                   {/* Custom dropdown arrow */}
+//                   <div className="pointer-events-none absolute right-4 top-1/2 transform -translate-y-1/2">
+//                     <svg
+//                       className="w-4 h-4 text-white"
+//                       fill="none"
+//                       stroke="currentColor"
+//                       strokeWidth="2"
+//                       viewBox="0 0 24 24"
+//                     >
+//                       <path d="M6 9l6 6 6-6" />
+//                     </svg>
+//                   </div>
+//                 </div>
+
+//                 {/* First/Last Name */}
+//                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+//                   <input
+//                     type="text"
+//                     placeholder="First name"
+//                     className="w-full p-3 rounded-lg bg-[#0D0D0D] border border-gray-600 text-white focus:border-blue-500 focus:outline-none focus:ring-0 transition-colors"
+//                     value={billingAddress?.firstName || ""}
+//                     onChange={(e) =>
+//                       setBillingAddress({
+//                         ...billingAddress,
+//                         firstName: e.target.value,
+//                       })
+//                     }
+//                     required
+//                     autoComplete="given-name"
+//                   />
+//                   <input
+//                     type="text"
+//                     placeholder="Last name"
+//                     className="w-full p-3 rounded-lg bg-[#0D0D0D] border border-gray-600 text-white focus:border-blue-500 focus:outline-none focus:ring-0 transition-colors"
+//                     value={billingAddress?.lastName || ""}
+//                     onChange={(e) =>
+//                       setBillingAddress({
+//                         ...billingAddress,
+//                         lastName: e.target.value,
+//                       })
+//                     }
+//                     required
+//                     autoComplete="family-name"
+//                   />
+//                 </div>
+
+//                 {/* Company (optional) */}
+//                 <input
+//                   type="text"
+//                   placeholder="Company (optional)"
+//                   className="w-full p-3 rounded-lg bg-[#0D0D0D] border border-gray-600 text-white focus:border-blue-500 focus:outline-none focus:ring-0 transition-colors"
+//                   value={billingAddress?.company || ""}
+//                   onChange={(e) =>
+//                     setBillingAddress({
+//                       ...billingAddress,
+//                       company: e.target.value,
+//                     })
+//                   }
+//                   autoComplete="organization"
+//                 />
+
+//                 {/* Address */}
+//                 <input
+//                   type="text"
+//                   placeholder="Address"
+//                   className="w-full p-3 rounded-lg bg-[#0D0D0D] border border-gray-600 text-white focus:border-blue-500 focus:outline-none focus:ring-0 transition-colors"
+//                   value={billingAddress?.address || ""}
+//                   onChange={(e) =>
+//                     setBillingAddress({
+//                       ...billingAddress,
+//                       address: e.target.value,
+//                     })
+//                   }
+//                   required
+//                   autoComplete="address-line1"
+//                 />
+
+//                 {/* Apartment (optional) */}
+//                 <input
+//                   type="text"
+//                   placeholder="Apartment, suite, etc. (optional)"
+//                   className="w-full p-3 rounded-lg bg-[#0D0D0D] border border-gray-600 text-white focus:border-blue-500 focus:outline-none focus:ring-0 transition-colors"
+//                   value={billingAddress?.apartment || ""}
+//                   onChange={(e) =>
+//                     setBillingAddress({
+//                       ...billingAddress,
+//                       apartment: e.target.value,
+//                     })
+//                   }
+//                   autoComplete="address-line2"
+//                 />
+
+//                 {/* City, State, ZIP code */}
+//                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+//                   <input
+//                     type="text"
+//                     placeholder="City"
+//                     className="w-full p-3 rounded-lg bg-[#0D0D0D] border border-gray-600 text-white focus:border-blue-500 focus:outline-none focus:ring-0 transition-colors"
+//                     value={billingAddress?.city || ""}
+//                     onChange={(e) =>
+//                       setBillingAddress({
+//                         ...billingAddress,
+//                         city: e.target.value,
+//                       })
+//                     }
+//                     required
+//                     autoComplete="address-level2"
+//                   />
+
+//                   {/* Styled State Dropdown */}
+//                   <div className="relative">
+//                     <select
+//                       className="appearance-none cursor-pointer bg-[#0D0D0D] text-white placeholder-white/70 p-3 rounded-lg border border-gray-600 w-full focus:border-blue-500 focus:outline-none focus:ring-0 transition-colors"
+//                       value={billingAddress?.state || ""}
+//                       onChange={(e) =>
+//                         setBillingAddress({
+//                           ...billingAddress,
+//                           state: e.target.value,
+//                         })
+//                       }
+//                       required
+//                       autoComplete="address-level1"
+//                     >
+//                       <option value="" disabled>
+//                         State/Province/Region
+//                       </option>
+//                       {(() => {
+//                         const regions = getRegionsForCountryCode(
+//                           billingAddress?.country
+//                         );
+//                         if (regions.length > 0) {
+//                           return regions.map((region) => (
+//                             <option key={region} value={region}>
+//                               {region}
+//                             </option>
+//                           ));
+//                         } else {
+//                           return (
+//                             <option value="N/A" disabled>
+//                               No regions available
+//                             </option>
+//                           );
+//                         }
+//                       })()}
+//                     </select>
+//                     {/* Custom dropdown icon */}
+//                     <div className="pointer-events-none absolute right-4 top-1/2 transform -translate-y-1/2">
+//                       <svg
+//                         className="w-4 h-4 text-white"
+//                         fill="none"
+//                         stroke="currentColor"
+//                         strokeWidth="2"
+//                         viewBox="0 0 24 24"
+//                       >
+//                         <path d="M6 9l6 6 6-6" />
+//                       </svg>
+//                     </div>
+//                   </div>
+
+//                   <input
+//                     type="text"
+//                     placeholder="ZIP code"
+//                     className="w-full p-3 rounded-lg bg-[#0D0D0D] border border-gray-600 text-white focus:border-blue-500 focus:outline-none focus:ring-0 transition-colors"
+//                     value={billingAddress?.postalCode || ""}
+//                     onChange={(e) =>
+//                       setBillingAddress({
+//                         ...billingAddress,
+//                         postalCode: e.target.value,
+//                       })
+//                     }
+//                     required
+//                     autoComplete="postal-code"
+//                   />
+//                 </div>
+
+//                 {/* Phone */}
+//                 <div className="relative">
+//                   <input
+//                     type="tel"
+//                     placeholder="Phone"
+//                     className="w-full p-3 rounded-lg bg-[#0D0D0D] border border-gray-600 text-white focus:border-blue-500 focus:outline-none focus:ring-0 transition-colors"
+//                     value={billingAddress?.phone || ""}
+//                     onChange={(e) =>
+//                       setBillingAddress({
+//                         ...billingAddress,
+//                         phone: e.target.value,
+//                       })
+//                     }
+//                     required
+//                     autoComplete="tel"
+//                   />
+//                   <button
+//                     type="button"
+//                     tabIndex={-1}
+//                     className="absolute right-3 top-1/2 transform -translate-y-1/2"
+//                     title="Required for delivery updates"
+//                     style={{ pointerEvents: "none" }}
+//                   >
+//                     <svg
+//                       className="w-5 h-5 text-gray-400"
+//                       fill="none"
+//                       stroke="currentColor"
+//                       strokeWidth="2"
+//                       viewBox="0 0 24 24"
+//                     >
+//                       <circle cx="12" cy="12" r="10" />
+//                       <path d="M12 16v-4" />
+//                       <circle cx="12" cy="8" r="1" />
+//                     </svg>
+//                   </button>
+//                 </div>
+//               </div>
+//             </div>
+//           </div>
+
+
+
+//           <button
+//             data-track="checkout"
+//             type="submit"
+//             disabled={isLoading || !stripe || !elements}
+//             className="w-full bg-[#3498DB] text-white px-4 py-3 rounded-lg font-semibold hover:bg-[#2E86C1] disabled:opacity-50 disabled:cursor-not-allowed"
+//           >
+//             {isLoading ? "Processing..." : "Pay now"}
+//           </button>
+
+//           {errorMessage && (
+//             <div className="text-red-500 text-sm text-center mt-2">
+//               {errorMessage}
+//             </div>
+//           )}
+//         </div>
+//       </form>
+//       <style jsx global>{`
+//         .smooth-collapse {
+//           transition: max-height 0.4s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.3s;
+//           overflow: hidden;
+//           opacity: 1;
+//           max-height: 1000px;
+//         }
+//         .smooth-collapse.hide {
+//           opacity: 0;
+//           max-height: 0;
+//           pointer-events: none;
+//         }
+//       `}</style>
+//     </>
+//   );
+// };
+
+// const Page = () => {
+//   const [clientSecret, setClientSecret] = useState(null);
+//   const [isLoadingPaymentIntent, setIsLoadingPaymentIntent] = useState(true);
+//   const [discountCode, setDiscountCode] = useState("");
+//   const [shippingCost, setShippingCost] = useState(10);
+//   const [isOrderSummaryOpen, setIsOrderSummaryOpen] = useState(false); // Mobile order summary dropdown state
+//   const {
+//     cart,
+//     getCartTotal,
+//     getOriginalCartTotal,
+//     isLoading: isCartLoading,
+//     clearCart,
+//     applyCouponCode,
+//     removeCouponCode,
+//     couponCodeLoading,
+//   } = useCart();
+//   const cartItems = cart?.items || [];
+//   const selectedShippingMethodRef = useRef("standard");
+//   const standardShippingCostRef = useRef(10);
+//   const [activePolicy, setActivePolicy] = useState(null);
+//   const policyContent = {
+//     refund: {
+//       title: "Refund Policy",
+//       content: (
+//         <div className="space-y-4">
+//           <p>
+//             We offer a 30-day money-back guarantee on all products. If you&apos;re
+//             not satisfied with your purchase, you can return it within 30 days
+//             of delivery for a full refund.
+//           </p>
+//           <p>To initiate a return:</p>
+//           <ol className="list-decimal pl-6 space-y-2">
+//             <li>Contact our customer support team</li>
+//             <li>Provide your order number and reason for return</li>
+//             <li>Ship the product back to us in its original condition</li>
+//             <li>
+//               Once received, we&apos;ll process your refund within 5-7 business days
+//             </li>
+//           </ol>
+//         </div>
+//       ),
+//     },
+//     shipping: {
+//       title: "Shipping Policy",
+//       content: (
+//         <div className="space-y-4">
+//           <p>We offer standard shipping:</p>
+//           <div className="space-y-2">
+//             <p className="font-semibold">
+//               Standard Shipping (5-7 business days) - Varies by country
+//             </p>
+//           </div>
+//           <p>
+//             All orders are processed within 1-2 business days. You will receive
+//             a tracking number once your order ships.
+//           </p>
+//           <p>
+//             International shipping may be subject to customs fees and import
+//             duties, which are the responsibility of the customer.
+//           </p>
+//         </div>
+//       ),
+//     },
+//     privacy: {
+//       title: "Privacy Policy",
+//       content: (
+//         <div className="space-y-4">
+//           <p>
+//             We are committed to protecting your privacy. Your personal
+//             information is used only for order processing and will not be shared
+//             with third parties without your consent.
+//           </p>
+//           <p>We collect:</p>
+//           <ul className="list-disc pl-6 space-y-2">
+//             <li>Contact information for order processing</li>
+//             <li>Payment information (processed securely through Stripe)</li>
+//             <li>Shipping information for order delivery</li>
+//           </ul>
+//           <p>
+//             You have the right to access, correct, or delete your personal
+//             information at any time.
+//           </p>
+//         </div>
+//       ),
+//     },
+//     contact: {
+//       title: "Contact Information",
+//       content: (
+//         <div className="space-y-4">
+//           <p>For any questions or concerns, please contact us:</p>
+//           <div className="space-y-2">
+//             <p>Email: hello@lumionix.com</p>
+//             <p>Business Hours: Monday - Friday, 9:00 AM - 5:00 PM EST</p>
+//           </div>
+//           <p>
+//             We typically respond to all inquiries within 24 hours during
+//             business days.
+//           </p>
+//         </div>
+//       ),
+//   },
+//   }
+//   // Optimize payment intent creation
+//   useEffect(() => {
+//     let mounted = true;
+
+//     const createPaymentIntent = async () => {
+//       if (!cart || isCartLoading) return;
+
+//       try {
+//         setIsLoadingPaymentIntent(true);
+//         const shippingCost = standardShippingCostRef.current;
+//         const amount = (cart.total + shippingCost) * 100; // Convert to cents
+//         const response = await fetch("/api/create-payment-intent", {
+//           method: "POST",
+//           headers: {
+//             "Content-Type": "application/json",
+//           },
+//           body: JSON.stringify({
+//             amount: amount,
+//             currency: "usd",
+//             cart: cart,
+//             shipping_method: selectedShippingMethodRef.current,
+//             shipping_cost: shippingCost,
+//           }),
+//         });
+
+//         if (!mounted) return;
+
+//         if (!response.ok) {
+//           throw new Error("Failed to create payment intent");
+//         }
+
+//         const data = await response.json();
+//         setClientSecret(data.clientSecret);
+//       } catch (error) {
+//         console.error("Error:", error);
+//       } finally {
+//         if (mounted) {
+//           setIsLoadingPaymentIntent(false);
+//         }
+//       }
+//     };
+
+//     createPaymentIntent();
+
+//     return () => {
+//       mounted = false;
+//     };
+//   }, [cart, selectedShippingMethodRef, standardShippingCostRef, isCartLoading]);
+
+//   // Apply blue focus colors to Stripe Elements
+//   useEffect(() => {
+//     const applyStripeFocusColors = () => {
+//       // Find all Stripe input elements
+//       const stripeInputs = document.querySelectorAll('[class*="stripe"] .Input, [class*="Stripe"] .Input, iframe [class*="stripe"] .Input, iframe [class*="Stripe"] .Input');
+      
+//       stripeInputs.forEach(input => {
+//         // Add focus event listener to apply blue border
+//         input.addEventListener('focus', () => {
+//           input.style.borderColor = '#3498DB';
+//           input.style.boxShadow = '0 0 0 1px #3498DB';
+//           input.style.outline = 'none';
+//         });
+        
+//         // Add blur event listener to reset border
+//         input.addEventListener('blur', () => {
+//           input.style.borderColor = '#374151';
+//           input.style.boxShadow = 'none';
+//         });
+//       });
+//     };
+
+//     // Run immediately
+//     applyStripeFocusColors();
+
+//     // Set up a mutation observer to catch dynamically added Stripe Elements
+//     const observer = new MutationObserver(applyStripeFocusColors);
+//     observer.observe(document.body, {
+//       childList: true,
+//       subtree: true,
+//       attributes: true,
+//       attributeFilter: ['class', 'style']
+//     });
+
+//     // Also run periodically to catch any missed elements
+//     const interval = setInterval(applyStripeFocusColors, 2000);
+
+//     return () => {
+//       observer.disconnect();
+//       clearInterval(interval);
+//     };
+//   }, []);
+
+//   // Stripe Elements appearance options
+//   const options = {
+//     clientSecret,
+//     appearance: {
+//       theme: "night",
+//       variables: {
+//         colorPrimary: "#3498DB",
+//         colorBackground: "#161B22",
+//         colorText: "#ffffff",
+//         colorDanger: "#ef4444",
+//         borderRadius: "6px",
+//         fontFamily: "Inter, system-ui, sans-serif",
+//         fontSizeBase: "15px",
+//         spacingUnit: "4px",
+//         borderWidth: "1px",
+//       },
+//       rules: {
+//         ".Input": {
+//           backgroundColor: "#161B22",
+//           border: "1px solid #374151",
+//           color: "white",
+//           boxShadow: "none",
+//         },
+//         ".Input:hover": {
+//           border: "1px solid #3498DB",
+//         },
+//         ".Input:focus": {
+//           border: "1px solid #3498DB",
+//           boxShadow: "0 0 0 1px #3498DB",
+//         },
+//         ".Input--focus": {
+//           border: "1px solid #3498DB",
+//           boxShadow: "0 0 0 1px #3498DB",
+//         },
+//         ".Input--invalid": {
+//           border: "1px solid #ef4444",
+//           boxShadow: "none",
+//         },
+//         ".Label": {
+//           color: "#ffffff",
+//         },
+//         ".Tab": {
+//           border: "1px solid #374151",
+//           backgroundColor: "#161B22",
+//         },
+//         ".Tab:hover": {
+//           border: "1px solid #3498DB",
+//         },
+//         ".Tab--selected": {
+//           border: "1px solid #3498DB",
+//           backgroundColor: "#3498DB",
+//         },
+//       },
+//     },
+//     layout: {
+//       type: "tabs",
+//       defaultCollapsed: false,
+//     },
+//   };
+
+//   const handleShippingCostChange = (newCost, method) => {
+//     console.log(
+//       `[handleShippingCostChange] New Cost: ${newCost}, Method: ${method}`
+//     );
+//     setShippingCost(newCost);
+//     selectedShippingMethodRef.current = method;
+//   };
+
+//   // Helper function to get cable name
+//   const getCableName = (item) => {
+//     // First check if we have the cable_name in metadata
+//     if (item.metadata?.cable_name) {
+//       console.log(
+//         "Checkout: Using cable_name from metadata:",
+//         item.metadata.cable_name
+//       );
+//       return item.metadata.cable_name;
+//     }
+
+//     // Fallback to determining the name based on type
+//     const cableType = item.metadata?.type || "";
+//     console.log("Checkout: Cable type for name:", cableType);
+
+//     // Map cable types to their proper display names
+//     const nameMap = {
+//       "USB-Type-C": "USB Type-C to Type-C",
+//       "USB-Mini-B-5": "USB Type-C to Mini-B (5 Pin)",
+//       "USB-Mini-B-8": "USB Type-C to Mini-B (8 Pin)",
+//       "USB-Micro-B": "USB Type-C to Micro-B",
+//       "USB3.0-Micro-B": "USB Type-C to 3.0 Micro-B",
+//     };
+
+//     return nameMap[cableType] || `USB Cable (${cableType})`;
+//   };
+
+//   // Helper function to get cable image
+//   const getCableImage = (item) => {
+//     // Get cable type from metadata
+//     const cableType = item.metadata?.type || "";
+//     console.log("Checkout: Cable type for image:", cableType);
+
+//     // Map cable types to their correct image paths
+//     const imageMap = {
+//       "USB-Type-C": "/assets/products/komet/cart/Cart_Cable_USB_Type-C.webp",
+//       "USB-Mini-B-5":
+//         "/assets/products/komet/cart/Cart_Cable_USB_Mini-B_5-Pin.webp",
+//       "USB-Mini-B-8":
+//         "/assets/products/komet/cart/Cart_Cable_USB_Mini-B_8-Pin.webp",
+//       "USB-Micro-B": "/assets/products/komet/cart/Cart_Cable_USB_Micro-B.webp",
+//       "USB3.0-Micro-B":
+//         "/assets/products/komet/cart/Cart_Cable_USB3.0_Micro-B.webp",
+//     };
+
+//     return (
+//       imageMap[cableType] ||
+//       "/assets/products/komet/cart/Cart_Cable_USB_Type-C.webp"
+//     );
+//   };
+
+//   const handleApplyCoupon = async () => {
+//     if (!discountCode.trim()) {
+//       toast.error("Please enter a coupon code");
+//       return;
+//     }
+
+//     const success = await applyCouponCode(discountCode);
+//     if (success) {
+//       setDiscountCode("");
+//     }
+//   };
+
+//   const handleRemoveCoupon = () => {
+//     removeCouponCode();
+//   };
+
+//   if (isCartLoading) {
+//     return (
+//       <div className="min-h-screen text-white p-8 bg-[#0D1117]">
+//         <div className="max-w-5xl mx-auto">
+//           <div className="mt-12 flex flex-col sm:flex-row">
+//             <div className="flex-[1.3] ">
+//               <div className="space-y-8">
+//                 <PaymentElementSkeleton />
+//               </div>
+//             </div>
+//             <div className="w-px bg-gray-600 mx-8"></div>
+//             <div className="flex-1 space-y-4 bg-[#0D1117]">
+//               <div className="animate-pulse">
+//                 <div className="h-4 bg-gray-200 rounded w-1/4 mb-4"></div>
+//                 <div className="space-y-3">
+//                   {[1, 2, 3].map((i) => (
+//                     <div key={i} className="flex items-center space-x-4">
+//                       <div className="h-16 w-16 bg-gray-200 rounded"></div>
+//                       <div className="flex-1">
+//                         <div className="h-4 bg-gray-200 rounded w-3/4"></div>
+//                         <div className="h-4 bg-gray-200 rounded w-1/2 mt-2"></div>
+//                       </div>
+//                     </div>
+//                   ))}
+//                 </div>
+//               </div>
+//             </div>
+//           </div>
+//         </div>
+//       </div>
+//     );
+//   }
+
+//   if (!cart || cart.items.length === 0) {
+//     return (
+//       <div className="min-h-screen bg-gray-50 py-12">
+//         <div className="max-w-7xl mt-[100px] mx-auto px-4 sm:px-6 lg:px-8">
+//           <div className="max-w-2xl mx-auto">
+//             <div className="bg-white shadow rounded-lg p-6 text-center">
+//               <h2 className="text-2xl font-bold text-gray-900 mb-4">
+//                 Your cart is empty
+//               </h2>
+//               <p className="text-gray-600 mb-6">
+//                 Please add some items to your cart before checking out.
+//               </p>
+//               <Link
+//                 href="/products/komet"
+//                 className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-blue-600 hover:bg-blue-700"
+//               >
+//                 Continue Shopping
+//               </Link>
+//             </div>
+//           </div>
+//         </div>
+//       </div>
+//     );
+//   }
+
+//   return (
+//     <div className="min-h-screen bg-black/95 text-white">
+//       <div className="mt-14  w-full bg-gray-600" />
+      
+//       {/* Mobile Order Summary Dropdown - Only visible on mobile */}
+//       <div className="md:hidden mb-6  border-t border-b border-gray-500 bg-[#171B1C]">
+//         <div className=" border-t border-b border-[#171B1C]">
+//           {/* Order Summary Header */}
+//           <button
+//             onClick={() => setIsOrderSummaryOpen(!isOrderSummaryOpen)}
+//             className="w-full flex items-center justify-between p-4 text-left"
+//           >
+//             <div className="flex items-center">
+//               <span className="text-[#3498DB] font-normal">Order summary</span>
+//               <svg
+//                 className={`ml-2 w-4 h-4 text-[#3498DB] transition-transform duration-200 ${
+//                   isOrderSummaryOpen ? 'rotate-180' : ''
+//                 }`}
+//                 fill="none"
+//                 stroke="currentColor"
+//                 viewBox="0 0 24 24"
+//               >
+//                 <path
+//                   strokeLinecap="round"
+//                   strokeLinejoin="round"
+//                   strokeWidth="2"
+//                   d="M19 9l-7 7-7-7"
+//                 />
+//               </svg>
+//             </div>
+//             <span className="font-medium">
+//               ${(getCartTotal() + shippingCost).toFixed(2)}
+//             </span>
+//           </button>
+          
+//           {/* Collapsible Order Details */}
+//           <div
+//             className={`overflow-hidden transition-all duration-300 ease-in-out border-t border-gray-500 ${
+//               isOrderSummaryOpen ? 'max-h-[1000px] opacity-100' : 'max-h-0 opacity-0'
+//             }`}
+//           >
+//             <div className="px-4 pb-4 space-y-4">
+//               {/* Product Items */}
+//               {cartItems
+//                 .filter((item) => item.product_handle !== "camera-cable")
+//                 .map((item) => (
+//                   <div key={item.id} className="flex items-center space-x-3 mt-2">
+//                     <div className="relative">
+//                       <Image
+//                         src={
+//                           item.variant_title === "Trigger"
+//                             ? "/assets/products/komet/cart/Cart_Trigger_1.webp"
+//                             : item.variant_title === "Receiver"
+//                             ? "/assets/products/komet/cart/Cart_Receiver_1.webp"
+//                             : item.variant_title === "Basic"
+//                             ? "/assets/products/komet/cart/Cart_Bundle_Basic.webp"
+//                             : item.variant_title === "Essential"
+//                             ? "/assets/products/komet/cart/Cart_Bundle_Essential.webp"
+//                             : item.variant_title === "Ultimate"
+//                             ? "/assets/products/komet/cart/Cart_Bundle_Ultimate.webp"
+//                             : `/assets/products/komet/cart/Cart_Bundle-${item.variant_title}.webp`
+//                         }
+//                         alt={item.variant_title}
+//                         width={56}
+//                         height={56}
+//                         className="rounded-lg"
+//                         unoptimized
+//                       />
+//                       <div className="absolute -top-1 -right-1 z-20 w-4 h-4 bg-[#3498DB] text-white font-normal rounded-full flex items-center justify-center text-sm border-white shadow-lg">
+//                         {item.quantity}
+//                       </div>
+//                     </div>
+//                     <div className="flex-1">
+//                       <h3 className="font-normal text-sm">
+//                         {item.product_handle === "camera-cable"
+//                           ? item.metadata?.cable_name || "Camera Cable"
+//                           : "KOMET Camera Trigger" +
+//                             " | " +
+//                             (item.variant_title == "Trigger"
+//                               ? "KOMET-TR"
+//                               : item.variant_title == "Receiver"
+//                               ? "KOMET-RC"
+//                               : item.variant_title)}
+//                       </h3>
+//                       <p className="text-xs text-gray-400">
+//                         {item.metadata?.cables?.length > 0
+//                           ? `+ ${item.metadata.cables.length} additional cables`
+//                           : ""}
+//                       </p>
+//                     </div>
+//                     <div className="text-right">
+//                       <p className="font-normal text-sm">
+//                         ${(item.unit_price * item.quantity).toFixed(2)}
+//                       </p>
+//                     </div>
+//                   </div>
+//                 ))}
+              
+//               {/* Cable Items */}
+//               {cartItems
+//                 .filter((item) => item.product_handle === "camera-cable")
+//                 .map((cable) => (
+//                   <div key={cable.id} className="flex items-center space-x-3">
+//                     <div className="relative rounded-lg">
+//                       <Image
+//                         src={getCableImage(cable)}
+//                         alt={`USB Cable`}
+//                         width={56}
+//                         height={56}
+//                         className="object-contain p-1"
+//                         unoptimized
+//                       />
+//                       <div className="absolute -top-1 -right-1 z-20 w-4 h-4 bg-[#3498DB] text-white font-normal rounded-full flex items-center justify-center text-sm border-white shadow-lg">
+//                         {cable.quantity}
+//                       </div>
+//                     </div>
+//                     <div className="flex-1">
+//                       <h3 className="font-normal text-sm">{getCableName(cable)}</h3>
+//                       <p className="text-xs text-gray-400">
+//                         {cable.metadata?.brand} {cable.metadata?.model}
+//                       </p>
+//                     </div>
+//                     <div className="text-right">
+//                       <p className="font-normal text-sm">
+//                         ${cable.unit_price.toFixed(2)}
+//                       </p>
+//                     </div>
+//                   </div>
+//                 ))}
+              
+//               {/* Discount Code Input */}
+//               <div className="flex space-x-2">
+//                 <input
+//                   type="text"
+//                   placeholder={
+//                     cart?.discount_code
+//                       ? `Coupon applied: ${cart.discount_code}`
+//                       : "Discount code or gift card"
+//                   }
+//                   value={discountCode}
+//                   onChange={(e) => setDiscountCode(e.target.value)}
+//                   className={`flex-1 p-2 rounded bg-[#161B22] border text-xs focus:border-[#3498DB] focus:outline-none focus:ring-0 transition-colors ${
+//                     cart?.discount_code ? "border-green-500" : "border-gray-600"
+//                   } text-white ${
+//                     cart?.discount_code ? "opacity-50" : ""
+//                   }`}
+//                   disabled={couponCodeLoading || cart?.discount_code}
+//                 />
+//                 {cart?.discount_code ? (
+//                   <button
+//                     onClick={handleRemoveCoupon}
+//                     className="px-3 py-2 bg-red-600 text-white rounded hover:bg-red-700 transition-colors text-xs"
+//                   >
+//                     Remove
+//                   </button>
+//                 ) : (
+//                   <button
+//                     onClick={handleApplyCoupon}
+//                     disabled={couponCodeLoading || !discountCode.trim()}
+//                     className="px-3 py-2 bg-[#3498DB] text-white rounded hover:bg-[#2E86C1] transition-colors disabled:opacity-50 disabled:cursor-not-allowed text-xs"
+//                   >
+//                     {couponCodeLoading ? "Applying..." : "Apply"}
+//                   </button>
+//                 )}
+//               </div>
+              
+//               {/* Price Breakdown */}
+//               <div className="space-y-2 pt-2">
+//                 <div className="flex justify-between text-sm">
+//                   <span>Subtotal</span>
+//                   <span>${getOriginalCartTotal().toFixed(2)}</span>
+//                 </div>
+//                 <div className="flex justify-between text-sm items-center">
+//                   <div className="flex items-center">
+//                     <span>Shipping</span>
+//                     <button className="ml-1 text-gray-400 hover:text-white">
+//                       <svg
+//                         className="w-3 h-3"
+//                         fill="none"
+//                         stroke="currentColor"
+//                         viewBox="0 0 24 24"
+//                       >
+//                         <path
+//                           strokeLinecap="round"
+//                           strokeLinejoin="round"
+//                           strokeWidth="2"
+//                           d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+//                         />
+//                       </svg>
+//                     </button>
+//                   </div>
+//                   <span>${shippingCost.toFixed(2)}</span>
+//                 </div>
+//                 {cart?.discount_total > 0 && (
+//                   <div className="flex justify-between text-sm text-green-400">
+//                     <span>
+//                       Discount{" "}
+//                       {cart.discount_type === "Percentage"
+//                         ? `(${cart.discount_value}%)`
+//                         : ""}
+//                       <span className="ml-1 text-xs text-gray-400">
+//                         {cart.discount_code}
+//                       </span>
+//                     </span>
+//                     <span>-${cart.discount_total.toFixed(2)}</span>
+//                   </div>
+//                 )}
+//                 <div className="pt-2">
+//                   <div className="flex justify-between items-center">
+//                     <div>
+//                       <p className="font-medium">Total</p>
+//                       <p className="text-xs text-gray-400">
+//                         (all taxes & import duties included)
+//                       </p>
+//                     </div>
+//                     <div className="text-right">
+//                       <span className="text-xs text-gray-400">USD</span>
+//                       <span className="ml-1 font-semibold">
+//                         ${(getCartTotal() + shippingCost).toFixed(2)}
+//                       </span>
+//                     </div>
+//                   </div>
+//                 </div>
+//               </div>
+//             </div>
+//           </div>
+//         </div>
+//       </div>
+      
+//       <div className="max-w-5xl mx-auto px-4">
+//         <div className="mt-12 flex flex-col md:flex-row">
+//           <div className="flex-[1.3]">
+//             <Elements stripe={stripePromise} >
+//               <CheckoutForm
+//                 selectedShippingMethodRef={selectedShippingMethodRef}
+//                 standardShippingCostRef={standardShippingCostRef}
+//                 onShippingCostChange={handleShippingCostChange}
+//                 clearCart={clearCart}
+//                 cart={cart}
+//                 shippingCost={shippingCost}
+//               />
+//               <div className="flex flex-wrap items-center justify-center gap-2 mt-6 text-sm text-gray-400">
+//                 {[
+//                   { key: "refund", label: "Refund policy" },
+//                   { key: "shipping", label: "Shipping policy" },
+//                   { key: "privacy", label: "Privacy policy" },
+//                   { key: "contact", label: "Contact information" },
+//                 ].map((item, index) => (
+//                   <React.Fragment key={item.key}>
+//                     {index > 0 && <span className="hidden sm:inline">·</span>}
+//                     <button
+//                       onClick={() => setActivePolicy(item.key)}
+//                       className="hover:text-white text-[#3498DB] hover:underline transition-colors"
+//                     >
+//                       {item.label}
+//                     </button>
+//                   </React.Fragment>
+//                 ))}
+//               </div>
+//               <PolicyModal
+//                 isOpen={!!activePolicy}
+//                 onClose={() => setActivePolicy(null)}
+//                 title={activePolicy ? policyContent[activePolicy].title : ""}
+//                 content={
+//                   activePolicy ? policyContent[activePolicy].content : null
+//                 }
+//               />
+//             </Elements>
+//           </div>
+//           <div className="w-px bg-gray-600 mx-8"></div>
+//           <div className="flex-1 space-y-4 hidden md:block">
+//             {cartItems
+//               .filter((item) => item.product_handle !== "camera-cable")
+//               .map((item) => (
+//                 <div key={item.id} className="bg-[#0D0D0D] rounded-lg p-4">
+//                   <div className="flex items-center space-x-4">
+//                     <div className="relative">
+//                       <Image
+//                         src={
+//                           item.variant_title === "Trigger"
+//                             ? "/assets/products/komet/cart/Cart_Trigger_1.webp"
+//                             : item.variant_title === "Receiver"
+//                             ? "/assets/products/komet/cart/Cart_Receiver_1.webp"
+//                             : item.variant_title === "Basic"
+//                             ? "/assets/products/komet/cart/Cart_Bundle_Basic.webp"
+//                             : item.variant_title === "Essential"
+//                             ? "/assets/products/komet/cart/Cart_Bundle_Essential.webp"
+//                             : item.variant_title === "Ultimate"
+//                             ? "/assets/products/komet/cart/Cart_Bundle_Ultimate.webp"
+//                             : `/assets/products/komet/cart/Cart_Bundle-${item.variant_title}.webp`
+//                         }
+//                         alt={item.variant_title}
+//                         width={64}
+//                         height={64}
+//                         className="rounded-lg"
+//                         unoptimized
+//                       />
+//                       <div className="absolute -top-2 -right-2 z-20 w-5 h-5 bg-[#3498DB] text-white font-bold rounded-full flex items-center justify-center text-xs border-white shadow-lg">
+//                         {item.quantity}
+//                       </div>
+//                     </div>
+//                     <div className="flex-1">
+//                       <h3 className="font-medium">
+//                         {item.product_handle === "camera-cable"
+//                           ? item.metadata?.cable_name || "Camera Cable"
+//                           : "KOMET Camera Trigger" +
+//                             " | " +
+//                             (item.variant_title == "Trigger"
+//                               ? "KOMET-TR"
+//                               : item.variant_title == "Receiver"
+//                               ? "KOMET-RC"
+//                               : item.variant_title)}
+//                       </h3>
+//                       <p className="text-sm text-gray-400">
+//                         {item.metadata?.cables?.length > 0
+//                           ? `+ ${item.metadata.cables.length} additional cables`
+//                           : ""}
+//                       </p>
+
+//                       <p className="font-semibold mt-1">
+//                         ${(item.unit_price * item.quantity).toFixed(2)}
+//                       </p>
+//                     </div>
+//                   </div>
+//                 </div>
+//               ))}
+//             {cartItems
+//               .filter((item) => item.product_handle === "camera-cable")
+//               .map((cable) => (
+//                 <div key={cable.id} className="bg-[#0D0D0D] rounded-lg p-4">
+//                   <div className="flex items-center space-x-4">
+//                     <div className="relative w-16 h-16 rounded-lg bg-[#0D0D0D]">
+//                       <Image
+//                         src={getCableImage(cable)}
+//                         alt={`USB Cable`}
+//                         fill
+//                         className="object-contain p-1"
+//                         unoptimized
+//                       />
+//                       <div className="absolute -top-2 -right-2 z-20 w-5 h-5 bg-[#3498DB] text-white font-bold rounded-full flex items-center justify-center text-xs border-white shadow-lg">
+//                         {cable.quantity}
+//                       </div>
+//                     </div>
+//                     <div className="flex-1">
+//                       <h3 className="font-medium">{getCableName(cable)}</h3>
+//                       <p className="text-sm text-gray-400">
+//                         {cable.metadata?.brand} {cable.metadata?.model}
+//                       </p>
+//                       <p className="font-semibold mt-1">
+//                         ${cable.unit_price.toFixed(2)}
+//                       </p>
+//                     </div>
+//                   </div>
+//                 </div>
+//               ))}
+//             <div className="flex space-x-2">
+//               <input
+//                 type="text"
+//                 placeholder={
+//                   cart?.discount_code
+//                     ? `Coupon applied: ${cart.discount_code}`
+//                     : "Discount code or gift card"
+//                 }
+//                 value={discountCode}
+//                 onChange={(e) => setDiscountCode(e.target.value)}
+//                 className={`flex-1 p-3 rounded bg-[#0D0D0D] border  focus:border-[#3498DB] focus:outline-none focus:ring-0 transition-colors       ${
+//                   cart?.discount_code ? "border-green-500" : "border-gray-600"
+//                 } text-white text-sm ${
+//                   cart?.discount_code ? "opacity-50" : ""
+//                 } focus:border-[#3498DB] transition-colors`}
+//                 disabled={couponCodeLoading || cart?.discount_code}
+//               />
+//               {cart?.discount_code ? (
+//                 <button
+//                   onClick={handleRemoveCoupon}
+//                   className="px-6 py-2 bg-red-600 text-white rounded hover:bg-red-700 transition-colors"
+//                 >
+//                   Remove
+//                 </button>
+//               ) : (
+//                 <button
+//                   onClick={handleApplyCoupon}
+//                   disabled={couponCodeLoading || !discountCode.trim()}
+//                   className="px-6 py-[2px] bg-[#3498DB] text-white rounded-lg hover:bg-[#2E86C1] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+//                 >
+//                   {couponCodeLoading ? "Applying..." : "Apply"}
+//                 </button>
+//               )}
+//             </div>
+//             <div className="bg-[#0D0D0D] rounded-lg p-4 space-y-4">
+//               <div className="flex justify-between text-sm">
+//                 <span>Subtotal</span>
+//                 <span>${getOriginalCartTotal().toFixed(2)}</span>
+//               </div>
+//               <div className="flex justify-between text-sm items-center">
+//                 <div className="flex items-center">
+//                   <span>Shipping</span>
+//                   <button className="ml-1 text-gray-400 hover:text-white">
+//                     <svg
+//                       className="w-4 h-4"
+//                       fill="none"
+//                       stroke="currentColor"
+//                       viewBox="0 0 24 24"
+//                     >
+//                       <path
+//                         strokeLinecap="round"
+//                         strokeLinejoin="round"
+//                         strokeWidth="2"
+//                         d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+//                       />
+//                     </svg>
+//                   </button>
+//                 </div>
+//                 <span>${shippingCost.toFixed(2)}</span>
+//               </div>
+//               {cart?.discount_total > 0 && (
+//                 <div className="flex justify-between text-sm text-green-400">
+//                   <span>
+//                     Discount{" "}
+//                     {cart.discount_type === "Percentage"
+//                       ? `(${cart.discount_value}%)`
+//                       : ""}
+//                     <span className="ml-1 text-xs text-gray-400">
+//                       {cart.discount_code}
+//                     </span>
+//                   </span>
+//                   <span>-${cart.discount_total.toFixed(2)}</span>
+//                 </div>
+//               )}
+//               <div className="pt-4 border-t border-gray-600">
+//                 <div className="flex justify-between items-center">
+//                   <div>
+//                     <p className="font-medium">Total</p>
+//                     <p className="text-sm text-gray-400">
+//                       (all taxes & import duties included)
+//                     </p>
+//                   </div>
+//                   <div className="text-right">
+//                     <span className="text-xs text-gray-400">USD</span>
+//                     <span className="ml-1 font-semibold">
+//                       ${(getCartTotal() + shippingCost).toFixed(2)}
+//                     </span>
+//                   </div>
+//                 </div>
+//               </div>
+//             </div>
+//           </div>
+//         </div>
+//       </div>
+//     </div>
+//   );
+// };
+
+// export default function CheckoutPageWrapper(props) {
+//   return (
+//     <PageWrapper>
+//       <Page {...props} />
+//     </PageWrapper>
+//   );
+// }

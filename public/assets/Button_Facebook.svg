@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36">
+  <g id="Button_Facebook" transform="translate(-1531 -16561)">
+    <rect id="Rectangle" width="36" height="36" transform="translate(1531 16561)" fill="none"/>
+    <path id="Icon_Facebook" d="M8.273,5A3.3,3.3,0,0,0,5,8.273V37.727A3.3,3.3,0,0,0,8.273,41H37.727A3.3,3.3,0,0,0,41,37.727V8.273A3.3,3.3,0,0,0,37.727,5Zm0,3.273H37.727V37.727H29.239V26.682h4.244l.614-4.909H29.239V18.6c0-1.432.351-2.4,2.4-2.4H34.3V11.75c-.454-.058-2.026-.153-3.835-.153-3.771,0-6.341,2.269-6.341,6.494v3.682h-4.3v4.909h4.3V37.727H8.273Z" transform="translate(1526 16556)" fill="#030303"/>
+  </g>
+</svg>

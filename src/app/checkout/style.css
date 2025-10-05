@@ -1,0 +1,147 @@
+.Label {
+  color: white !important;
+}
+
+/* Input focus styling - Blue brand color - Override all existing focus styles */
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: #3498DB !important;
+  outline: none !important;
+  box-shadow: 0 0 0 1px #3498DB !important;
+}
+
+/* More specific selectors to override Tailwind classes */
+.w-full.p-3.rounded-lg.bg-\[#0D0D0D\].border.border-gray-600.text-white:focus,
+.appearance-none.cursor-pointer.w-full.bg-\[#0D0D0D\].text-white.placeholder-white\/70.p-3.rounded-lg.border.border-gray-600:focus,
+.appearance-none.cursor-pointer.bg-\[#0D0D0D\].text-white.placeholder-white\/70.p-3.rounded-lg.border.border-gray-600.w-full:focus,
+.bg-\[#0D0D0D\].text-white.placeholder-white\/70.p-3.rounded.border.border-gray-600.w-full:focus,
+.bg-\[#0D0D0D\].text-white.placeholder-white\/70.p-3.rounded.border.border-gray-600.w-full.mt-4:focus,
+.w-full.p-3.rounded.bg-transparent.border.border-gray-600.text-white:focus,
+.p-3.rounded.bg-transparent.border.border-gray-600.text-white:focus {
+  border-color: #3498DB !important;
+  outline: none !important;
+  box-shadow: 0 0 0 1px #3498DB !important;
+}
+
+/* Override any existing focus styles with higher specificity */
+input[type="email"]:focus,
+input[type="text"]:focus,
+input[type="tel"]:focus,
+select:focus,
+textarea:focus {
+  border-color: #3498DB !important;
+  outline: none !important;
+  box-shadow: 0 0 0 1px #3498DB !important;
+}
+
+/* Remove any green focus styles */
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: #3498DB !important;
+  outline: none !important;
+  box-shadow: 0 0 0 1px #3498DB !important;
+}
+
+/* Stripe Elements specific styling - Ensure consistent blue focus */
+.stripe-payment-element {
+  --colorPrimary: #3498DB !important;
+}
+
+/* Ensure Stripe Elements use blue focus */
+.stripe-payment-element input:focus,
+.stripe-payment-element .Input:focus,
+.stripe-payment-element .Input--focus {
+  border-color: #3498DB !important;
+  outline: none !important;
+  box-shadow: 0 0 0 1px #3498DB !important;
+}
+
+/* Override any Stripe default focus colors */
+.stripe-payment-element .Input:focus,
+.stripe-payment-element .Input--focus,
+.stripe-payment-element input:focus {
+  border-color: #3498DB !important;
+  outline: none !important;
+  box-shadow: 0 0 0 1px #3498DB !important;
+}
+
+/* Comprehensive Stripe Elements focus styling */
+div[class*="stripe"] .Input:focus,
+div[class*="stripe"] .Input--focus,
+div[class*="stripe"] input:focus,
+div[class*="Stripe"] .Input:focus,
+div[class*="Stripe"] .Input--focus,
+div[class*="Stripe"] input:focus,
+iframe[class*="stripe"] .Input:focus,
+iframe[class*="stripe"] .Input--focus,
+iframe[class*="stripe"] input:focus,
+iframe[class*="Stripe"] .Input:focus,
+iframe[class*="Stripe"] .Input--focus,
+iframe[class*="Stripe"] input:focus {
+  border-color: #3498DB !important;
+  outline: none !important;
+  box-shadow: 0 0 0 1px #3498DB !important;
+}
+
+/* Target specific Stripe input types */
+div[class*="stripe"] .Input[data-elements-stable-field-name="cardNumber"]:focus,
+div[class*="stripe"] .Input[data-elements-stable-field-name="cardExpiry"]:focus,
+div[class*="stripe"] .Input[data-elements-stable-field-name="cardCvc"]:focus,
+div[class*="Stripe"] .Input[data-elements-stable-field-name="cardNumber"]:focus,
+div[class*="Stripe"] .Input[data-elements-stable-field-name="cardExpiry"]:focus,
+div[class*="Stripe"] .Input[data-elements-stable-field-name="cardCvc"]:focus {
+  border-color: #3498DB !important;
+  outline: none !important;
+  box-shadow: 0 0 0 1px #3498DB !important;
+}
+
+/* Override any green borders that might be applied */
+div[class*="stripe"] .Input[style*="border-color: green"],
+div[class*="stripe"] .Input[style*="border-color: rgb(34, 197, 94)"],
+div[class*="stripe"] .Input[style*="border-color: #22c55e"],
+div[class*="Stripe"] .Input[style*="border-color: green"],
+div[class*="Stripe"] .Input[style*="border-color: rgb(34, 197, 94)"],
+div[class*="Stripe"] .Input[style*="border-color: #22c55e"] {
+  border-color: #3498DB !important;
+  outline: none !important;
+  box-shadow: 0 0 0 1px #3498DB !important;
+}
+
+/* CRITICAL: Override Tailwind focus:border-teal-500 with higher specificity */
+.focus\:border-teal-500:focus {
+  border-color: #3498DB !important;
+  outline: none !important;
+  box-shadow: 0 0 0 1px #3498DB !important;
+}
+
+/* Override any Tailwind teal focus classes */
+[class*="focus:border-teal-500"]:focus {
+  border-color: #3498DB !important;
+  outline: none !important;
+  box-shadow: 0 0 0 1px #3498DB !important;
+}
+
+/* Force blue borders on all form elements in checkout */
+#__next input:focus,
+#__next select:focus,
+#__next textarea:focus,
+body input:focus,
+body select:focus,
+body textarea:focus {
+  border-color: #3498DB !important;
+  outline: none !important;
+  box-shadow: 0 0 0 1px #3498DB !important;
+}
+
+/* Ensure this CSS loads last and overrides everything */
+@media screen {
+  input:focus,
+  select:focus,
+  textarea:focus {
+    border-color: #3498DB !important;
+    outline: none !important;
+    box-shadow: 0 0 0 1px #3498DB !important;
+  }
+}

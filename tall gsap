@@ -1,0 +1,65 @@
+[33mcommit 0711b53fda45d5ded5c1b1b04848da5837517580[m[33m ([m[1;36mHEAD -> [m[1;32mmain[m[33m, [m[1;31morigin/main[m[33m)[m
+Author: Petar Markota <pmarko1@racunarstvo.hr>
+Date:   Mon Dec 16 17:51:11 2024 +0100
+
+    added paralax, fixed background video on home page, added review videos
+
+[33mcommit f82d9b5d990d92f52f9656cf00f5971b010a855c[m
+Author: Petar Markota <pmarko1@racunarstvo.hr>
+Date:   Sun Dec 15 19:26:47 2024 +0100
+
+    adjusted footer links
+
+[33mcommit aa7dd53e4c852272092e259c7e945dabca840955[m
+Author: Petar Markota <pmarko1@racunarstvo.hr>
+Date:   Sun Dec 15 18:56:24 2024 +0100
+
+    added privacy policy
+
+[33mcommit 522ecf8e06ebdc2351ee8d77f1183475b5ef182c[m
+Author: Petar Markota <pmarko1@racunarstvo.hr>
+Date:   Sun Dec 15 18:46:30 2024 +0100
+
+    private repo check
+
+[33mcommit b6d9f5f2dda85233a4014b3cf3c0b706f3360e4b[m
+Author: Petar Markota <pmarko1@racunarstvo.hr>
+Date:   Sun Dec 15 18:41:11 2024 +0100
+
+    fixed image display on komet
+
+[33mcommit db831309ffaaa8cb64f58f9e892553c03f8f9716[m
+Author: Petar Markota <pmarko1@racunarstvo.hr>
+Date:   Sun Dec 15 18:34:35 2024 +0100
+
+    fixed image on komet
+
+[33mcommit f98ce19401b6fa19483661e84ed7ee5ab296a18e[m
+Author: Petar Markota <pmarko1@racunarstvo.hr>
+Date:   Sun Dec 15 17:44:42 2024 +0100
+
+    fixed deployment issues
+
+[33mcommit 8a05865cbfc70ea78c76758294cc14f7cd2d7c7b[m
+Author: Petar Markota <pmarko1@racunarstvo.hr>
+Date:   Sun Dec 15 17:35:09 2024 +0100
+
+    fixed deployment issues
+
+[33mcommit 40a31c285fcedb32cb825f6f1477aa5774e45b66[m
+Author: Petar Markota <pmarko1@racunarstvo.hr>
+Date:   Sun Dec 15 17:29:53 2024 +0100
+
+    removed tsconfig
+
+[33mcommit 418048c544cbc6390ecec740396043a6b1a27166[m
+Author: Petar Markota <pmarko1@racunarstvo.hr>
+Date:   Sun Dec 15 17:22:11 2024 +0100
+
+    removed tsconfig
+
+[33mcommit bc33b4b60b081448731f63e7e6618736e6847836[m
+Author: Petar Markota <pmarko1@racunarstvo.hr>
+Date:   Sun Dec 15 17:14:02 2024 +0100
+
+    first commit

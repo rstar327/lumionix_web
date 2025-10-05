@@ -1,0 +1,250 @@
+.authContainer {
+  @apply min-h-screen flex items-center justify-center relative overflow-hidden;
+  background: linear-gradient(125deg, #000814 0%, #001233 100%);
+}
+
+.authContainer::before,
+.authContainer::after {
+  content: "";
+  @apply absolute w-[500px] h-[500px] rounded-full opacity-20 blur-[100px];
+  animation: orbitFloat 20s linear infinite;
+}
+
+.authContainer::before {
+  @apply bg-blue-500;
+  top: -10%;
+  right: -10%;
+  animation-delay: -5s;
+}
+
+.authContainer::after {
+  @apply bg-blue-400;
+  bottom: -10%;
+  left: -10%;
+}
+
+.authCard {
+  @apply bg-gray-900/40 p-10 rounded-3xl w-full max-w-md relative backdrop-blur-xl;
+  box-shadow: 0 0 0 1px rgba(0, 118, 255, 0.1), 0 8px 20px rgba(0, 0, 0, 0.6),
+    0 0 0 1px rgba(255, 255, 255, 0.05) inset;
+  animation: cardReveal 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+  transform-origin: center;
+}
+
+.authCard::before {
+  content: "";
+  @apply absolute -inset-[1px] rounded-3xl;
+  background: linear-gradient(
+    45deg,
+    rgba(0, 118, 255, 0.15),
+    rgba(0, 118, 255, 0.05) 30%,
+    rgba(255, 255, 255, 0.05) 50%,
+    rgba(0, 118, 255, 0.05) 70%,
+    rgba(0, 118, 255, 0.15)
+  );
+  z-index: -1;
+  animation: borderGlow 3s linear infinite;
+}
+
+.title {
+  @apply text-5xl font-bold bg-clip-text text-transparent relative z-10 mb-8 text-center;
+  background-image: linear-gradient(135deg, #fff 30%, #0070f3);
+  animation: titleReveal 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+  text-shadow: 0 0 30px rgba(0, 118, 255, 0.3);
+}
+
+.input {
+  @apply w-full bg-gray-800/50 text-white rounded-xl px-5 py-4 mb-4 relative z-10
+         border-2 border-transparent focus:border-blue-500/50 outline-none transition-all duration-300;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1),
+    0 0 0 1px rgba(255, 255, 255, 0.05) inset;
+  animation: inputSlide 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+  animation-fill-mode: both;
+}
+
+.input:nth-child(2) {
+  animation-delay: 0.1s;
+}
+
+.input:nth-child(3) {
+  animation-delay: 0.2s;
+}
+
+.input:focus {
+  @apply bg-gray-800/80;
+  box-shadow: 0 0 0 2px rgba(0, 118, 255, 0.1), 0 4px 6px rgba(0, 0, 0, 0.1),
+    0 0 0 1px rgba(255, 255, 255, 0.05) inset, 0 0 20px rgba(0, 118, 255, 0.1);
+  transform: translateY(-1px);
+}
+
+.button {
+  @apply w-full relative overflow-hidden rounded-xl py-4 font-medium text-white mt-2;
+  background: linear-gradient(45deg, #0070f3, #00a1ff);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1),
+    0 0 0 1px rgba(255, 255, 255, 0.05) inset;
+  animation: buttonPop 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+  animation-delay: 0.3s;
+  animation-fill-mode: both;
+}
+
+.button::before {
+  content: "";
+  @apply absolute inset-0 opacity-0;
+  background: linear-gradient(45deg, #00a1ff, #0070f3);
+  transition: opacity 0.3s ease;
+}
+
+.button::after {
+  content: "";
+  @apply absolute inset-0 opacity-0;
+  background: radial-gradient(
+    circle at center,
+    rgba(255, 255, 255, 0.2) 0%,
+    transparent 70%
+  );
+  transition: opacity 0.3s ease;
+}
+
+.button:hover::before {
+  @apply opacity-100;
+}
+
+.button:hover::after {
+  @apply opacity-100;
+  animation: buttonGlow 1.5s ease-in-out infinite;
+}
+
+.button:active {
+  transform: translateY(1px);
+}
+
+.switchText {
+  @apply text-gray-400 mt-6 text-center relative z-10;
+  animation: fadeIn 0.6s ease-out;
+  animation-delay: 0.4s;
+  animation-fill-mode: both;
+}
+
+.switchLink {
+  @apply text-blue-400 hover:text-blue-300 transition-all duration-300 ml-1 relative;
+  text-shadow: 0 0 20px rgba(0, 118, 255, 0.5);
+}
+
+.switchLink::after {
+  content: "";
+  @apply absolute left-0 -bottom-0.5 w-0 h-px bg-blue-400;
+  box-shadow: 0 0 10px rgba(0, 118, 255, 0.5);
+  transition: width 0.3s ease;
+}
+
+.switchLink:hover::after {
+  @apply w-full;
+}
+
+.errorMessage {
+  @apply text-red-400 text-sm mb-4 relative z-10 bg-red-500/10 p-4 rounded-xl border border-red-500/20;
+  animation: shakeError 0.6s cubic-bezier(0.36, 0, 0.66, -0.56);
+  box-shadow: 0 0 20px rgba(239, 68, 68, 0.1);
+}
+
+@keyframes cardReveal {
+  0% {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes titleReveal {
+  0% {
+    opacity: 0;
+    transform: translateY(-20px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes inputSlide {
+  0% {
+    opacity: 0;
+    transform: translateX(-20px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes buttonPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes fadeIn {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes buttonGlow {
+  0% {
+    transform: scale(1);
+    opacity: 0.5;
+  }
+  50% {
+    transform: scale(1.5);
+    opacity: 0.2;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 0.5;
+  }
+}
+
+@keyframes borderGlow {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
+}
+
+@keyframes orbitFloat {
+  0% {
+    transform: rotate(0deg) translateX(100px) rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg) translateX(100px) rotate(-360deg);
+  }
+}
+
+@keyframes shakeError {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20%,
+  60% {
+    transform: translateX(-5px);
+  }
+  40%,
+  80% {
+    transform: translateX(5px);
+  }
+}
